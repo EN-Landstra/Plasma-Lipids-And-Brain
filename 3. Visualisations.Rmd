@@ -1,0 +1,1018 @@
+
+## Preparing data for visualisation 
+
+The number of double bonds and carbons for each of the datasets is extracted 
+
+```{r loading the datasets, echo = FALSE}
+
+load(file = "/path/combined_model2_excl.rdata")
+load(file = "/path/combined_model1.rdata")
+load(file = "/path/combined_model2.rdata")
+load(file = "/path/combined_model2_5SD.rdata")
+
+#Sourcing the functions for the cleaning 
+source(file = "Functions_general_brain.R")
+
+#Setting up 
+options(repr.matrix.max.rows=20)
+knitr::opts_chunk$set(warning = FALSE)
+options(repr.plot.width=5, repr.plot.height=5)
+
+
+library(dplyr)
+library(ggplot2) 
+library(tidyverse) 
+library(ggpubr)
+library(knitr)
+library(viridis)
+library(RColorBrewer)
+library(scales)
+library(extrafont)
+library(ggthemes)
+loadfonts(device = "win")
+
+```
+
+
+
+```{r running function, message=FALSE, warnings=FALSE }
+
+#Model 2 (HDL + LDL) 
+combined_model2_raw <- cbind(combined_model2_raw, 
+                             prep_data(combined_model2_raw$lipidclass)) 
+combined_model2_5SD_raw <- cbind(combined_model2_5SD_raw, 
+                                 prep_data(combined_model2_5SD_raw$lipidclass))
+combined_model2_excl_raw <- cbind(combined_model2_excl_raw, 
+                                  prep_data(combined_model2_excl_raw$lipidclass)) 
+
+#Model 1 
+
+combined_model1_raw <- cbind(combined_model1_raw, 
+                             prep_data(combined_model1_raw$lipidclass))
+
+```
+
+```{r adding the carbons and double bonds, echo=FALSE}
+
+#model 2 
+combined_model2_raw$total_carb <- total.carb(combined_model2_raw)
+combined_model2_raw$total_bonds <- total.bond(combined_model2_raw)
+
+combined_model2_5SD_raw$total_carb <- total.carb(combined_model2_5SD_raw)
+combined_model2_5SD_raw$total_bonds <- total.bond(combined_model2_5SD_raw)
+
+combined_model2_excl_raw$total_carb <- total.carb(combined_model2_excl_raw)
+combined_model2_excl_raw$total_bonds <- total.bond(combined_model2_excl_raw)
+
+
+combined_model2 <- combined_model2_raw
+combined_model2_5SD <- combined_model2_5SD_raw
+combined_model2_excl <- combined_model2_excl_raw
+
+#Model 1 
+
+combined_model1_raw$total_carb <- total.carb(combined_model1_raw)
+combined_model1_raw$total_bonds <- total.bond(combined_model1_raw)
+
+combined_model1 <- combined_model1_raw
+
+
+#Removing unused datasets 
+
+rm(combined_model1_raw)
+rm(combined_model2_5SD_raw)
+rm(combined_model2_excl_raw)
+rm(combined_model2_raw)
+```
+
+
+```{r cleaning up data }
+
+#Setting the variables to numeric 
+
+combined_model1[,3:10] <- apply(X = combined_model1[,3:10], MARGIN = 2, FUN = as.numeric)
+combined_model2[,3:19] <- apply(X = combined_model2[,3:19], MARGIN = 2, FUN = as.numeric)
+combined_model2_5SD[,3:19] <- apply(X = combined_model2_5SD[,3:19], MARGIN = 2, FUN = as.numeric)
+combined_model2_excl[,3:19] <- apply(X = combined_model2_excl[,3:19], MARGIN = 2, FUN = as.numeric)
+
+combined_model2_5SD$model <- paste(combined_model2_5SD$model, "(5SD)")
+
+```
+
+## Overview of significant association 
+
+
+```{r overview of lipids by group}
+
+ sub <- combined_model2 %>% 
+  distinct(lipidclass, .keep_all = T) %>% 
+  dplyr::filter(MP == FALSE) %>% 
+  dplyr::filter(FA == F & !is.na(carb1)) # only the species with two or three double bonds 
+
+sub2 <- combined_model2 %>% 
+  distinct(lipidclass, .keep_all = T) %>% 
+  dplyr::filter(MP == FALSE) %>% 
+  dplyr::filter(FA == T)  #All the FA composite (including the singles )
+
+sub3 <- combined_model2 %>% 
+  distinct(lipidclass, .keep_all = T) %>% 
+  dplyr::filter(grepl("CER", lipidclass) | grepl("SM", lipidclass) | grepl("LPC", lipidclass) | grepl("LPE", lipidclass) | grepl("MAG", lipidclass) | grepl("_CE_", lipidclass)) %>% 
+  dplyr::filter(FA == T) %>% 
+  dplyr::filter(MP == FALSE)
+
+sub4 <- nrow(sub) + nrow(sub3)
+
+#Total number of FA variables: 
+paste("Total number of FA variables:", nrow(sub2)) 
+paste("Total number of individual species", sub4)
+
+sub5 <- combined_model2 %>% 
+  distinct(lipidclass, .keep_all = T) %>% 
+  filter(MP == FALSE) %>% 
+  filter(grepl("TOTAL", lipidclass))
+
+#Unique species 
+species <- rbind(sub, sub3) #getting the unique species 
+species_MP <- species
+species_MP$lipidclass <- str_replace(species_MP$lipidclass, "_R1", "_MP_R1")
+
+#Getting the composite measures 
+composite <- sub2 
+composite_MP <- composite
+composite_MP$lipidclass <- str_replace(composite_MP$lipidclass, "_R1", "_MP_R1") #To later be able to select the mol% variables 
+
+rm(sub)
+rm(sub2)
+rm(sub3)
+rm(sub4)
+rm(sub5)
+
+#Getting the number of PE, PEP, and PEO 
+nrow(species[grepl("_PE_", species$lipidclass) & -grepl("O", species$lipidclass) & -grepl("_P_", species$lipidclass),])
+nrow(species[grepl("_PE_P", species$lipidclass),])
+nrow(species[grepl("_PE_O", species$lipidclass),])
+sub <- species[grepl("_PE", species$lipidclass),]
+
+```
+
+For the vertex analyses, we selected the total composite measures with the largest effect size.
+
+```{r overview for the vertex - most highly significant hits}
+
+#Fatty acids composites, largest effect
+fatty_acids_large_effect <- combined_model2 %>% 
+  filter(grepl("TOTAL", lipidclass)) %>% 
+  filter(Outcome == "global_cort_thickness") %>% 
+  mutate(rank = abs(Estimate), 
+         model = "model 2") %>% 
+   arrange(-rank) %>% 
+  dplyr::select(lipidclass, model, Outcome, padj, Estimate) %>% 
+  slice(1:10)
+
+```
+
+
+We also created tables with an overview of the number of significant associations by class, length, and degree of saturation for model 1, model 2, and in the sensitivity analyses excluding outliers and those who used lipid-lowering medication 
+
+
+```{r overview number of significant associations per class}
+
+#Model 2#
+
+#Total number of significant associations per outcome 
+model2_only_species <- combined_model2[combined_model2$lipidclass %in%species$lipidclass | combined_model2$lipidclass %in% species_MP$lipidclass,]
+overview <- overview_function_class(model2_only_species)
+
+#Total number of significant associations per outcome by length (for composite measures)
+only_composite <- combined_model2[combined_model2$lipidclass %in% composite$lipidclass | combined_model2$lipidclass %in% composite_MP$lipidclass,]
+overview2 <- overview_function_length(only_composite)
+
+#For degree of saturation 
+only_composite <- combined_model2[combined_model2$lipidclass %in% composite$lipidclass | combined_model2$lipidclass %in% composite_MP$lipidclass,]
+overview2b <- overview_function_sat(only_composite)
+
+
+#Totals 
+totals <- c("BIO_MTB_LIPID_CE_R1", 
+            "BIO_MTB_LIPID_CE_MP_R1", 
+            "BIO_MTB_LIPID_MAG_R1", 
+            "BIO_MTB_LIPID_MAG_MP_R1", 
+            "BIO_MTB_LIPID_DAG_R1", 
+            "BIO_MTB_LIPID_DAG_MP_R1", 
+            "BIO_MTB_LIPID_TAG_R1", 
+            "BIO_MTB_LIPID_TAG_MP_R1", 
+            "BIO_MTB_LIPID_PC_R1", 
+            "BIO_MTB_LIPID_PC_MP_R1", 
+            "BIO_MTB_LIPID_PE_R1", 
+            "BIO_MTB_LIPID_PE_MP_R1", 
+            "BIO_MTB_LIPID_PI_R1", 
+            "BIO_MTB_LIPID_PI_MP_R1", 
+            "BIO_MTB_LIPID_LPC_R1", 
+            "BIO_MTB_LIPID_LPC_MP_R1", 
+            "BIO_MTB_LIPID_LPE_R1", 
+            "BIO_MTB_LIPID_LPE_MP_R1", 
+            "BIO_MTB_LIPID_CER_R1", 
+            "BIO_MTB_LIPID_CER_MP_R1", 
+            "BIO_MTB_LIPID_DCER_R1", 
+            "BIO_MTB_LIPID_DCER_MP_R1", 
+            "BIO_MTB_LIPID_HCER_R1", 
+            "BIO_MTB_LIPID_HCER_MP_R1", 
+            "BIO_MTB_LIPID_LCER_R1", 
+            "BIO_MTB_LIPID_LCER_MP_R1", 
+            "BIO_MTB_LIPID_SM_R1", 
+            "BIO_MTB_LIPID_SM_MP_R1")
+
+only_totals <- combined_model2[combined_model2$lipidclass %in% totals,]
+
+overview3 <- overview_function_tot(only_totals)
+
+write.csv(overview, file = "/path/overview_class.csv")
+write.csv(overview2, file = "/path/overview_length.csv")
+write.csv(overview2b, file = "/path/overview_saturation.csv")
+write.csv(overview3, file = "/path/overview_totals.csv")
+
+
+#### Model 2 excluding lipid-lowering 
+
+#Total number of significant associations per outcome 
+model2_only_species_excl <- combined_model2_excl[combined_model2_excl$lipidclass %in%species$lipidclass | combined_model2_excl$lipidclass %in% species_MP$lipidclass,]
+overview <- overview_function_class(model2_only_species_excl)
+
+write.csv(overview, file = "/path/overview_pos_neg_class_outliers.csv")
+
+#Total number of significant associations per outcome by length (for composite measures)
+only_composite_excl <- combined_model2_excl[combined_model2_excl$lipidclass %in% composite$lipidclass | combined_model2_excl$lipidclass %in% composite_MP$lipidclass,]
+overview2 <- overview_function_length(only_composite_excl)
+
+write.csv(overview2, file = "/path/overview_length_pos_neg_outliers.csv")
+
+#For degree of saturation 
+only_composite_excl <- combined_model2_excl[combined_model2_excl$lipidclass %in% composite$lipidclass | combined_model2_excl$lipidclass %in% composite_MP$lipidclass,]
+overview2b <- overview_function_sat(only_composite_excl)
+
+write.csv(overview2b, file = "/path/overview_saturation_pos_neg_outliers.csv")
+
+
+#Totals 
+only_totals <- combined_model2_excl[combined_model2_excl$lipidclass %in% totals,]
+overview3 <- overview_function_tot(only_totals)
+
+write.csv(overview3, file = "/path/overview_tot_outliers.csv")
+
+
+#5SD#
+
+#Total number of significant associations per outcome 
+model2_only_species_5SD <- combined_model2_5SD[combined_model2_5SD$lipidclass %in%species$lipidclass | combined_model2_5SD$lipidclass %in% species_MP$lipidclass,]
+overview <- overview_function_class(model2_only_species_5SD)
+
+#Total number of significant associations per outcome by length 
+only_composite_5SD <- combined_model2_5SD[combined_model2_5SD$lipidclass %in% composite$lipidclass | combined_model2_5SD$lipidclass %in% composite_MP$lipidclass,]
+overview2 <- overview_function_length(only_composite_5SD)
+
+#For degree of saturation 
+only_composite_5SD <- combined_model2_5SD[combined_model2_5SD$lipidclass %in% composite$lipidclass | combined_model2_5SD$lipidclass %in% composite_MP$lipidclass,]
+overview2b <- overview_function_sat(only_composite_5SD)
+
+write.csv(overview, file = "/path/overview_class_5SD.csv")
+write.csv(overview2, file = "/path/overview_length_5SD.csv")
+write.csv(overview2b, file = "/path/overview_saturation_5SD.csv")
+
+
+#Model 1#
+
+#Total number of significant associations per outcome 
+model1_only_species <- combined_model1[combined_model1$lipidclass %in%species$lipidclass | combined_model1$lipidclass %in% species_MP$lipidclass,]
+overview_model1 <- overview_function_class(model1_only_species)
+
+#Total number of significant associations per outcome by length (for composite measures)
+only_composite <- combined_model1[combined_model1$lipidclass %in% composite$lipidclass | combined_model1$lipidclass %in% composite_MP$lipidclass,]
+overview2 <- overview_function_length(only_composite)
+
+#For degree of saturation 
+only_composite <- combined_model1[combined_model1$lipidclass %in% composite$lipidclass | combined_model1$lipidclass %in% composite_MP$lipidclass,]
+overview3 <- overview_function_sat(only_composite)
+
+#Totals 
+only_totals2 <- combined_model1[combined_model1$lipidclass %in% totals,]
+overview4 <- overview_function_tot(only_totals2)
+
+write.csv(overview_model1, file = "/path/overview_model1.csv")
+write.csv(overview2, file = "/path/composite_model1_carbons.csv")
+write.csv(overview3, file = "/path/composite_model1.csv")
+write.csv(overview4, file = "/path/totals_model1.csv")
+
+
+rm(overview_model1)
+rm(overview2)
+rm(overview2b)
+rm(overview3)
+rm(overview4)
+rm(only_totals2)
+rm(only_composite)
+rm(only_composite_excl)
+rm(overview)
+
+```
+
+## List of all associations 
+
+To give an overview of all lipids and their association with cortical thickness and brain volumes, a table is created with all unadjusted and adjusted betas (CIs), including the adjusted p value. This was combined with the data after exclusion of people on lipid-lowering medication and exclusion of outliers in lipid values (>5SD). 
+
+
+```{r creating a table with all associations}
+
+data <- combined_model1
+#first cleaning up the names 
+
+tab1 <- data %>% 
+  dplyr::mutate(Outcome = case_when(Outcome == "global_cort_thickness" ~ "Cortical thickness", 
+                                    Outcome == "MRI_ASEG_GM_FS6_R1" ~ "Grey matter volume", 
+                                    Outcome == "MRI_ASEG_WM_FS6_R1" ~ "White matter volume", 
+                                    Outcome == "MRI_ASEG_TBV_FS6_R1" ~ "Total brain volume")) %>% 
+  dplyr::mutate(lipidclass = gsub("BIO_MTB_LIPID_", "", lipidclass)) %>% 
+  dplyr::mutate(lipidclass = gsub("_R1", "", lipidclass)) %>% 
+  dplyr::mutate(lipidclass = gsub("_MP", "", lipidclass)) %>%
+  dplyr::mutate(Lipid = lipidclass, 
+                Concentration = ifelse(MP == TRUE, "Mol%", "Absolute (nmol)"), 
+                Outcome = Outcome, 
+                Beta = paste0(round(Estimate, 2), 
+                              " [", 
+                              round(Lower, digits = 2), 
+                              "; ", 
+                              round(Upper, digits = 2), 
+                              "]"), 
+                P.adj = as.numeric(round(padj, digits = 7)),
+                Model = "Unadjusted") %>% 
+  dplyr::select(Lipid, Concentration, Outcome, Beta, P.adj, Model)
+
+#Model 2 
+
+
+data <- combined_model2
+#first cleaning up the names 
+
+tab2 <- data %>% 
+  dplyr::mutate(Outcome = case_when(Outcome == "global_cort_thickness" ~ "Cortical thickness", 
+                                    Outcome == "MRI_ASEG_GM_FS6_R1" ~ "Grey matter volume", 
+                                    Outcome == "MRI_ASEG_WM_FS6_R1" ~ "White matter volume", 
+                                    Outcome == "MRI_ASEG_TBV_FS6_R1" ~ "Total brain volume")) %>% 
+  dplyr::mutate(lipidclass = gsub("BIO_MTB_LIPID_", "", lipidclass)) %>% 
+  dplyr::mutate(lipidclass = gsub("_R1", "", lipidclass)) %>% 
+  dplyr::mutate(lipidclass = gsub("_MP", "", lipidclass)) %>%
+  dplyr::mutate(Lipid = lipidclass, 
+                Concentration = ifelse(MP == TRUE, "Mol%", "Absolute (nmol)"), 
+                Outcome = Outcome, 
+                Beta = paste0(round(Estimate, 2), 
+                              " [", 
+                              round(Lower, digits = 2), 
+                              "; ", 
+                              round(Upper, digits = 2), 
+                              "]"), 
+                P.adj = as.numeric(round(padj, digits = 7)),
+                Model = "Adjusted") %>% 
+  dplyr::select(Lipid, Concentration, Outcome, Beta, P.adj, Model)
+
+#5SD 
+data <- combined_model2_5SD
+
+tab_5SD <- data %>% 
+  dplyr::mutate(Outcome = case_when(Outcome == "global_cort_thickness" ~ "Cortical thickness", 
+                                    Outcome == "MRI_ASEG_GM_FS6_R1" ~ "Grey matter volume", 
+                                    Outcome == "MRI_ASEG_WM_FS6_R1" ~ "White matter volume", 
+                                    Outcome == "MRI_ASEG_TBV_FS6_R1" ~ "Total brain volume")) %>% 
+  dplyr::mutate(lipidclass = gsub("BIO_MTB_LIPID_", "", lipidclass)) %>% 
+  dplyr::mutate(lipidclass = gsub("_R1", "", lipidclass)) %>% 
+  dplyr::mutate(lipidclass = gsub("_MP", "", lipidclass)) %>%
+  dplyr::mutate(Lipid = lipidclass, 
+                Concentration = ifelse(MP == TRUE, "Mol%", "Absolute (nmol)"), 
+                Outcome = Outcome, 
+                Beta = paste0(round(Estimate, 2), 
+                              " [", 
+                              round(Lower, digits = 2), 
+                              "; ", 
+                              round(Upper, digits = 2), 
+                              "]"), 
+                P.adj = as.numeric(round(padj, digits = 7)),
+                Model = "Excluding outliers") %>% 
+  dplyr::select(Lipid, Concentration, Outcome, Beta, P.adj, Model)
+
+
+#Excluding lipid-lowering med users 
+
+data <- combined_model2_excl
+
+tab_excl <- data %>% 
+  dplyr::mutate(Outcome = case_when(Outcome == "global_cort_thickness" ~ "Cortical thickness", 
+                                    Outcome == "MRI_ASEG_GM_FS6_R1" ~ "Grey matter volume", 
+                                    Outcome == "MRI_ASEG_WM_FS6_R1" ~ "White matter volume", 
+                                    Outcome == "MRI_ASEG_TBV_FS6_R1" ~ "Total brain volume")) %>% 
+  dplyr::mutate(lipidclass = gsub("BIO_MTB_LIPID_", "", lipidclass)) %>% 
+  dplyr::mutate(lipidclass = gsub("_R1", "", lipidclass)) %>% 
+  dplyr::mutate(lipidclass = gsub("_MP", "", lipidclass)) %>%
+  dplyr::mutate(Lipid = lipidclass, 
+                Concentration = ifelse(MP == TRUE, "Mol%", "Absolute (nmol)"), 
+                Outcome = Outcome, 
+                Beta = paste0(round(Estimate, 2), 
+                              " [", 
+                              round(Lower, digits = 2), 
+                              "; ", 
+                              round(Upper, digits = 2), 
+                              "]"), 
+                P.adj = as.numeric(round(padj, digits = 7)),
+                Model = "Excluding lipidlowering medication") %>% 
+  dplyr::select(Lipid, Concentration, Outcome, Beta, P.adj, Model)
+
+
+library(openxlsx)
+
+write.xlsx(tab1, '/Users/landstrae/Documents/Research/General_brain/Results/Overview/Model1_all.xlsx')
+write.xlsx(tab2, '/Users/landstrae/Documents/Research/General_brain/Results/Overview/Model2_all.xlsx')
+write.xlsx(tab_5SD, '/Users/landstrae/Documents/Research/General_brain/Results/Overview/5SD_all.xlsx')
+write.xlsx(tab_excl, '/Users/landstrae/Documents/Research/General_brain/Results/Overview/Excl_all.xlsx')
+
+
+
+
+
+```
+
+
+## Enrichment 
+
+Enrichment is calculated as the ratio between the expected (based on random chance) and the observed number of significant associations per class and by degree of saturation. 
+
+```{r Enrichment pathways lipid classes , echo =FALSE}
+
+#First need to find the number of significant metabolites per category 
+lipid_classes <- c("TAG", "DAG", "MAG", "CE", "SM", "CER", "DCER", "HCER", "LCER", "PC", "PE", "PI", "PE_P", "PE_O", "LPC", "LPE") 
+Mol <- c("TRUE", "FALSE")
+Outcomes <- paste(unique(combined_model2$Outcome))
+
+
+#Model 2 species
+data <- combined_model2[combined_model2$lipidclass %in% species_MP$lipidclass | combined_model2$lipidclass %in% species$lipidclass,] 
+
+enrichment_combined2 <- rbind(enrichment_x(data[data$Outcome == "MRI_ASEG_GM_FS6_R1",], names = "classes"),
+                              enrichment_x(data[data$Outcome == "MRI_ASEG_WM_FS6_R1",], names = "classes"),
+                              enrichment_x(data[data$Outcome == "MRI_ASEG_TBV_FS6_R1",], names = "classes"),
+                              enrichment_x(data[data$Outcome == "global_cort_thickness",], names = "classes")) 
+                              
+
+#Model 1 
+data <- combined_model1[combined_model1$lipidclass %in% species_MP$lipidclass | combined_model1$lipidclass %in% species$lipidclass,] 
+
+enrichment_combined1 <- rbind(enrichment_x(data[data$Outcome == "MRI_ASEG_GM_FS6_R1",], names = "classes"),
+                              enrichment_x(data[data$Outcome == "MRI_ASEG_WM_FS6_R1",], names = "classes"),
+                              enrichment_x(data[data$Outcome == "MRI_ASEG_TBV_FS6_R1",], names = "classes"),
+                              enrichment_x(data[data$Outcome == "global_cort_thickness",], names = "classes")) 
+                              
+
+
+
+#Model 2 5 SD 
+data <- combined_model2_5SD[combined_model2_5SD$lipidclass %in% species_MP$lipidclass | combined_model2_5SD$lipidclass %in% species$lipidclass,] 
+
+enrichment_combined2_5SD <- rbind(enrichment_x(data[data$Outcome == "MRI_ASEG_GM_FS6_R1",], 
+                                               names = "classes"),
+                              enrichment_x(data[data$Outcome == "MRI_ASEG_WM_FS6_R1",], 
+                                           names = "classes"),
+                              enrichment_x(data[data$Outcome == "MRI_ASEG_TBV_FS6_R1",], 
+                                           names = "classes"),
+                              enrichment_x(data[data$Outcome == "global_cort_thickness",], 
+                                           names = "classes")) 
+
+#Exclusion of lipid-lowering 
+data <- combined_model2_excl[combined_model2_excl$lipidclass %in% species_MP$lipidclass | combined_model2_excl$lipidclass %in% species$lipidclass,]
+
+enrichment_combined2_excl <- rbind(enrichment_x(data[data$Outcome == "MRI_ASEG_GM_FS6_R1",], 
+                                                names = "classes"),
+                              enrichment_x(data[data$Outcome == "MRI_ASEG_WM_FS6_R1",], 
+                                           names = "classes"),
+                              enrichment_x(data[data$Outcome == "MRI_ASEG_TBV_FS6_R1",], 
+                                           names = "classes"),
+                              enrichment_x(data[data$Outcome == "global_cort_thickness",], 
+                                           names = "classes"))
+
+
+
+#Model 2 fatty acid composites 
+data <- combined_model2[combined_model2$lipidclass %in% composite$lipidclass | combined_model2$lipidclass %in% composite_MP$lipidclass,] 
+
+enrichment_combined2_FA <- rbind(enrichment_x(data[data$Outcome == "MRI_ASEG_GM_FS6_R1",], names = "classes"),
+                              enrichment_x(data[data$Outcome == "MRI_ASEG_WM_FS6_R1",], names = "classes"),
+                              enrichment_x(data[data$Outcome == "MRI_ASEG_TBV_FS6_R1",], names = "classes"),
+                              enrichment_x(data[data$Outcome == "global_cort_thickness",], names = "classes"))
+                              
+
+#5SD 
+#Model 2 fatty acid composites 
+data <- combined_model2_5SD[combined_model2_5SD$lipidclass %in% composite$lipidclass | combined_model2_5SD$lipidclass %in% composite_MP$lipidclass,] 
+
+enrichment_combined2_5SD_FA <- rbind(enrichment_x(data[data$Outcome == "MRI_ASEG_GM_FS6_R1",], 
+                                                  names = "classes"),
+                              enrichment_x(data[data$Outcome == "MRI_ASEG_WM_FS6_R1",], 
+                                           names = "classes"),
+                              enrichment_x(data[data$Outcome == "MRI_ASEG_TBV_FS6_R1",], 
+                                           names = "classes"),
+                              enrichment_x(data[data$Outcome == "global_cort_thickness",], 
+                                           names = "classes"))
+
+
+#Excluding lipid-loweringmedication 
+data <- combined_model2_excl[combined_model2_excl$lipidclass %in% composite$lipidclass | combined_model2_excl$lipidclass %in% composite_MP$lipidclass,] 
+
+enrichment_combined2_excl_FA <- rbind(enrichment_x(data[data$Outcome == "MRI_ASEG_GM_FS6_R1",], names = "classes"),
+                              enrichment_x(data[data$Outcome == "MRI_ASEG_WM_FS6_R1",], names = "classes"),
+                              enrichment_x(data[data$Outcome == "MRI_ASEG_TBV_FS6_R1",], names = "classes"),
+                              enrichment_x(data[data$Outcome == "global_cort_thickness",], names = "classes"))
+
+
+
+#Making them numeric 
+enrichment_combined1$enrich <-as.numeric(enrichment_combined1$enrich)
+enrichment_combined2$enrich <- as.numeric(enrichment_combined2$enrich)
+enrichment_combined2_FA$enrich <- as.numeric(enrichment_combined2_FA$enrich)
+
+enrichment_combined2_5SD$enrich <- as.numeric(enrichment_combined2_5SD$enrich)
+enrichment_combined2_5SD_FA$enrich <- as.numeric(enrichment_combined2_5SD_FA$enrich)
+
+enrichment_combined2_excl$enrich <- as.numeric(enrichment_combined2_excl$enrich)
+enrichment_combined2_excl_FA$enrich <- as.numeric(enrichment_combined2_excl_FA$enrich)
+
+rm(lipid_classes)
+rm(Mol)
+rm(data)
+rm(Outcomes)
+
+```
+
+```{r enrichment MUFA/PUFA/SFA, echo =FALSE}
+
+### Also need to do it for MUFAs, PUFAs and SFAs 
+
+#So create a new column with whether it is a MUFA, PUFA or SFA 
+
+combined_model2$SMP <- smp_function(combined_model2)
+combined_model2_5SD$SMP <- smp_function(combined_model2_5SD)
+combined_model2_excl$SMP <- smp_function(combined_model2_excl)
+combined_model1$SMP <- smp_function(combined_model1)
+
+#selecting the classes and mol values that we want to perform the enrichment on 
+
+lipid_classes <- c("SFA", "MUFA", "PUFA")
+Outcomes <- paste(unique(combined_model2$Outcome))
+Mol <- c("TRUE", "FALSE")
+
+#Running the enrichment on the species only
+data <- combined_model2[combined_model2$lipidclass %in% species$lipidclass | combined_model2$lipidclass %in% species_MP$lipidclass,]
+
+enrichment_SMP_combined_model2 <- rbind(enrichment_x(data[data$Outcome == "global_cort_thickness",], names = "SMP"),
+                                  enrichment_x(data[data$Outcome == "MRI_ASEG_GM_FS6_R1",], names = "SMP"), 
+                                  enrichment_x(data[data$Outcome == "MRI_ASEG_WM_FS6_R1",], names = "SMP"),
+                                  enrichment_x(data[data$Outcome == "MRI_ASEG_TBV_FS6_R1",], names = "SMP"))
+
+
+#Model 1 
+data <- combined_model1[combined_model1$lipidclass %in% species$lipidclass | combined_model1$lipidclass %in% species_MP$lipidclass,]
+
+enrichment_SMP_combined_model1 <- rbind(enrichment_x(data[data$Outcome == "global_cort_thickness",], names = "SMP"),
+                                  enrichment_x(data[data$Outcome == "MRI_ASEG_GM_FS6_R1",], names = "SMP"), 
+                                  enrichment_x(data[data$Outcome == "MRI_ASEG_WM_FS6_R1",], names = "SMP"),
+                                  enrichment_x(data[data$Outcome == "MRI_ASEG_TBV_FS6_R1",], names = "SMP"))
+
+
+#Running enrichment on exclusion of lipidlowering 
+data <- combined_model2_excl[combined_model2_excl$lipidclass %in% species$lipidclass | combined_model2_excl$lipidclass %in% species_MP$lipidclass,]
+enrichment_SMP_combined_model2_excl <- rbind(enrichment_x(data[data$Outcome == "global_cort_thickness",], names = "SMP"),
+                                  enrichment_x(data[data$Outcome == "MRI_ASEG_GM_FS6_R1",], names = "SMP"), 
+                                  enrichment_x(data[data$Outcome == "MRI_ASEG_WM_FS6_R1",], names = "SMP"),
+                                  enrichment_x(data[data$Outcome == "MRI_ASEG_TBV_FS6_R1",], names = "SMP"))
+
+
+#5SD 
+data <- combined_model2_5SD[combined_model2_5SD$lipidclass %in% species$lipidclass | combined_model2_5SD$lipidclass %in% species_MP$lipidclass,]
+
+enrichment_SMP_combined_model2_5SD <- rbind(enrichment_x(data[data$Outcome == "global_cort_thickness",], names = "SMP"),
+                                  enrichment_x(data[data$Outcome == "MRI_ASEG_GM_FS6_R1",], names = "SMP"), 
+                                  enrichment_x(data[data$Outcome == "MRI_ASEG_WM_FS6_R1",], names = "SMP"),
+                                  enrichment_x(data[data$Outcome == "MRI_ASEG_TBV_FS6_R1",], names = "SMP"))
+
+
+rm(lipid_classes)
+rm(Outcomes)
+rm(Mol)
+rm(data)
+
+
+#Saving enrichment for saturation 
+
+write.csv(enrichment_SMP_combined_model2, file = "/path/enrichment_saturation_model2.csv")
+write.csv(enrichment_SMP_combined_model2_excl, file = "/path/enrichment_saturation_model2_excl.csv")
+write.csv(enrichment_SMP_combined_model2_5SD, file = "/path/enrichment_saturation_model2_5SD.csv")
+
+```
+
+
+```{r combining with the original data}
+
+#combining enrichment with the original dataset
+
+#Model 2 species 
+combined_model2_species <- combined_model2[combined_model2$lipidclass %in% species$lipidclass | combined_model2$lipidclass %in% species_MP$lipidclass,]
+
+Mol <- unique(combined_model2_species$MP)
+
+lipid_classes <- unique(combined_model2_species$class)
+
+Outcomes <- unique(combined_model2_species$Outcome)
+
+for (i in lipid_classes) { 
+  for (b in Outcomes) { 
+    for (c in Mol) { 
+  
+  combined_model2_species$enrich[combined_model2_species$class == i & combined_model2_species$Outcome == b & combined_model2_species$MP == c] <- enrichment_combined2$enrich[enrichment_combined2$Class == i & enrichment_combined2$Outcome == b & enrichment_combined2$MP == c]
+    }
+  }
+}
+
+
+#Model 1 
+
+combined_model1_species <- combined_model1[combined_model1$lipidclass %in% species$lipidclass | combined_model1$lipidclass %in% species_MP$lipidclass,]
+
+Mol <- unique(combined_model1_species$MP)
+
+lipid_classes <- unique(combined_model1_species$class)
+
+Outcomes <- unique(combined_model1_species$Outcome)
+
+for (i in lipid_classes) { 
+  for (b in Outcomes) { 
+    for (c in Mol) { 
+  
+  combined_model1_species$enrich[combined_model1_species$class == i & combined_model1_species$Outcome == b & combined_model1_species$MP == c] <- enrichment_combined1$enrich[enrichment_combined1$Class == i & enrichment_combined1$Outcome == b & enrichment_combined1$MP == c]
+    }
+  }
+}
+
+
+
+#Fatty acid composites 
+combined_model2_FAs <- combined_model2[combined_model2$lipidclass %in% composite$lipidclass | combined_model2$lipidclass %in% composite_MP$lipidclass,]
+
+Mol <- unique(combined_model2_FAs$MP)
+
+lipid_classes <- unique(combined_model2_FAs$class)
+
+#removing total, because it wasn't calculated for the total 
+lipid_classes <- lipid_classes[-which(lipid_classes == "TOTAL")]
+
+Outcomes <- unique(combined_model2_FAs$Outcome)
+
+enrichment_combined2_FA$enrich <- as.numeric(enrichment_combined2_FA$enrich)
+
+for (i in lipid_classes) { 
+  for (b in Outcomes) { 
+    for (c in Mol) { 
+  
+  combined_model2_FAs$enrich[combined_model2_FAs$class == i & combined_model2_FAs$Outcome == b & combined_model2_FAs$MP == c] <- enrichment_combined2_FA$enrich[enrichment_combined2_FA$Class == i & enrichment_combined2_FA$Outcome == b & enrichment_combined2_FA$MP == c]
+    }
+  }
+}
+
+
+
+#Model 2 5SD lipid classes 
+
+combined_model2_species_5SD <- combined_model2_5SD[combined_model2_5SD$lipidclass %in% species$lipidclass | combined_model2_5SD$lipidclass %in% species_MP$lipidclass,]
+
+Mol <- unique(combined_model2_species_5SD$MP)
+lipid_classes <- unique(combined_model2_species_5SD$class)
+Outcomes <- unique(combined_model2_species_5SD$Outcome)
+
+
+for (i in lipid_classes) { 
+  for (b in Outcomes) { 
+    for (c in Mol) { 
+  
+  combined_model2_species_5SD$enrich[combined_model2_species_5SD$class == i & combined_model2_species_5SD$Outcome == b & combined_model2_species_5SD$MP == c] <- enrichment_combined2_5SD$enrich[enrichment_combined2_5SD$Class == i & enrichment_combined2_5SD$Outcome == b & enrichment_combined2_5SD$MP == c]
+    }
+  }
+}
+
+#Exclusion of  lipidlowerin#
+
+combined_model2_species_excl <- combined_model2_excl[combined_model2_excl$lipidclass %in% species$lipidclass | combined_model2_excl$lipidclass %in% species_MP$lipidclass,]
+
+Mol <- unique(combined_model2_species_excl$MP)
+lipid_classes <- unique(combined_model2_species_excl$class)
+Outcomes <- unique(combined_model2_species_excl$Outcome)
+
+for (i in lipid_classes) { 
+  for (b in Outcomes) { 
+    for (c in Mol) { 
+  
+  combined_model2_species_excl$enrich[combined_model2_species_excl$class == i & combined_model2_species_excl$Outcome == b & combined_model2_species_excl$MP == c] <- enrichment_combined2_excl$enrich[enrichment_combined2_excl$Class == i & enrichment_combined2_excl$Outcome == b & enrichment_combined2_excl$MP == c]
+    }
+  }
+}
+
+#Fatty acid composites 
+
+combined_model2_FAs_excl <- combined_model2_excl[combined_model2_excl$lipidclass %in% composite$lipidclass | combined_model2_excl$lipidclass %in% composite_MP$lipidclass,]
+Mol <- unique(combined_model2_FAs_excl$MP)
+lipid_classes <- unique(combined_model2_FAs_excl$class)
+
+#removing total, because it wasn't calculated for the total 
+lipid_classes <- lipid_classes[-which(lipid_classes == "TOTAL")]
+
+Outcomes <- unique(combined_model2_FAs_excl$Outcome)
+
+for (i in lipid_classes) { 
+  for (b in Outcomes) { 
+    for (c in Mol) { 
+  
+  combined_model2_FAs_excl$enrich[combined_model2_FAs_excl$class == i & combined_model2_FAs_excl$Outcome == b & combined_model2_FAs_excl$MP == c] <- enrichment_combined2_FA$enrich[enrichment_combined2_excl_FA$Class == i & enrichment_combined2_excl_FA$Outcome == b & enrichment_combined2_excl_FA$MP == c]
+    }
+  }
+}
+
+
+
+rm(Mol) 
+rm(lipid_classes)
+rm(Outcomes)
+rm(i)
+rm(b)
+rm(c)
+
+rm(enrichment_combined1)
+rm(enrichment_combined2)
+rm(enrichment_combined2_FA) 
+rm(enrichment_combined2_5SD)
+rm(enrichment_combined2_5SD_FA)
+rm(enrichment_combined2_excl)
+rm(enrichment_combined2_excl_FA)
+```
+
+## Visualizations 
+
+### Volcano plot 
+
+
+
+```{r volcano with enrichment}
+
+
+combined_model1_species$model <- "Raw"
+combined_model2_species$model <- "Adjusted"
+
+model2_select <- combined_model2_species %>% 
+  dplyr::select(Outcome, lipidclass, Pvalue, Estimate, Upper, Lower, Nrow, adj_r, f_stat, padj, model, class, FA, MP, TAG_carb, TAG_bond, carb1, bond1, carb2, bond2, total_carb, total_bonds, SMP, enrich)
+
+model1_select <- combined_model1_species %>% 
+  dplyr::select(Outcome, lipidclass, Pvalue, Estimate, Upper, Lower, Nrow, adj_r, f_stat, padj, model, class, FA, MP, TAG_carb, TAG_bond, carb1, bond1, carb2, bond2, total_carb, total_bonds, SMP, enrich)
+
+model1_model2 <- rbind(model2_select, model1_select)
+
+model1_model2$model <- factor(x=model1_model2$model, levels = c("Raw", "Adjusted"))
+
+#plotting model 1 and 2 together 
+
+test_n_abs <- volcano_plot_function_size(data = model1_model2[model1_model2$class %in% c("TAG", "DAG", "MAG", "CE"),], mol = F)
+
+test_s_abs <- volcano_plot_function_size(data = model1_model2[model1_model2$class %in% c("SM", "CER", "DCER", "HCER", "LCER"),], mol = F)
+
+test_p_abs <- volcano_plot_function_size(data = model1_model2[model1_model2$class %in% c("PC", "PE", "PI", "LPE", "LPC", "PE_P", "PE_O"),], mol = F)
+
+
+Vol_totals <- ggarrange(test_n_abs, test_s_abs, test_p_abs, labels = c("A", "B", "C"), ncol = 1, nrow = 3)
+ggsave(Vol_totals, filename = "Fig2.tiff", dpi = 300, width = 17, height = 24)
+
+
+rm(test_p_abs)
+rm(test_s_abs)
+rm(test_n_abs)
+
+
+#Excluding lipidlowering 
+
+model2_select <- combined_model2_species_excl %>% 
+  dplyr::select(Outcome, lipidclass, Pvalue, Estimate, Upper, Lower, Nrow, adj_r, f_stat, padj, model, class, FA, MP, TAG_carb, TAG_bond, carb1, bond1, carb2, bond2, total_carb, total_bonds, SMP, enrich) %>% 
+  dplyr::mutate(model = "Adjusted")
+
+test_n_abs <- volcano_plot_function_size(data = model2_select[model2_select$class %in% c("TAG", "DAG", "MAG", "CE"),], mol = F)
+
+test_s_abs <- volcano_plot_function_size(data = model2_select[model2_select$class %in% c("SM", "CER", "DCER", "HCER", "LCER"),], mol = F)
+
+test_p_abs <- volcano_plot_function_size(data = model2_select[model2_select$class %in% c("PC", "PE", "PI", "LPE", "LPC", "PE_P", "PE_O"),], mol = F)
+
+
+Vol_totals_excl <- ggarrange(test_n_abs, test_s_abs, test_p_abs, labels = c("A", "B", "C"), ncol = 1, nrow = 3)
+
+ggsave(Vol_totals_excl, filename = "Fig2_excllipid.tiff", dpi = 300, width = 17, height = 24)
+
+
+rm(test_p_abs)
+rm(test_s_abs)
+rm(test_n_abs)
+
+
+#5SD
+
+model2_select <- combined_model2_species_5SD %>% 
+  dplyr::select(Outcome, lipidclass, Pvalue, Estimate, Upper, Lower, Nrow, adj_r, f_stat, padj, model, class, FA, MP, TAG_carb, TAG_bond, carb1, bond1, carb2, bond2, total_carb, total_bonds, SMP, enrich) %>% 
+  dplyr::mutate(model = "Adjusted")
+
+test_n_abs <- volcano_plot_function_size(data = model2_select[model2_select$class %in% c("TAG", "DAG", "MAG", "CE"),], mol = F)
+
+test_s_abs <- volcano_plot_function_size(data = model2_select[model2_select$class %in% c("SM", "CER", "DCER", "HCER", "LCER"),], mol = F)
+
+test_p_abs <- volcano_plot_function_size(data = model2_select[model2_select$class %in% c("PC", "PE", "PI", "LPE", "LPC", "PE_P", "PE_O"),], mol = F)
+
+
+Vol_totals_5SD <- ggarrange(test_n_abs, test_s_abs, test_p_abs, labels = c("A", "B", "C"), ncol = 1, nrow = 3)
+
+ggsave(Vol_totals_5SD, filename = "Fig2_5SD.tiff", dpi = 300, width = 17, height = 24)
+
+
+
+
+rm(test_p_abs)
+rm(test_s_abs)
+rm(test_n_abs)
+
+```
+
+
+### Scatterplot 
+
+```{r TAG scatter}
+
+#TAGs 
+
+TAGa <- function_gg(combined_model2[combined_model2$class == "TAG" & combined_model2$MP == FALSE & !is.na(combined_model2$total_carb)  & combined_model2$lipidclass %in% species$lipidclass & combined_model2$Outcome %in% c("global_cort_thickness") ,], jitter = "jitter")
+
+TAGb <- function_gg(combined_model2[combined_model2$class == "TAG" & combined_model2$MP == FALSE & !is.na(combined_model2$total_carb)  & combined_model2$lipidclass %in% species$lipidclass & combined_model2$Outcome %in% c("MRI_ASEG_TBV_FS6_R1") ,], jitter = "jitter")
+
+TAGc <- function_gg(combined_model2[combined_model2$class == "TAG" & combined_model2$MP == FALSE & !is.na(combined_model2$total_carb)  & combined_model2$lipidclass %in% species$lipidclass & combined_model2$Outcome %in% c("MRI_ASEG_GM_FS6_R1") ,], jitter = "jitter")
+
+TAGd <- function_gg(combined_model2[combined_model2$class == "TAG" & combined_model2$MP == FALSE & !is.na(combined_model2$total_carb)  & combined_model2$lipidclass %in% species$lipidclass & combined_model2$Outcome %in% c("MRI_ASEG_WM_FS6_R1") ,], jitter = "jitter")
+
+
+TAG_total <- ggarrange(TAGa, TAGb, TAGc, TAGd, nrow = 2, ncol = 2, common.legend = TRUE, legend = "right")
+
+
+ggsave(TAG_total, filename = "Fig3.tiff", dpi = 300, width = 17, height = 20, bg = "white")
+
+ggsave(TAGb, filename = "Fig3B.tiff", dpi = 300, width = 17, height = 10)
+
+ggsave(TAGc, filename = "Fig3C.tiff", dpi = 300, width = 17, height = 10)
+
+ggsave(TAGd, filename = "Fig3D.tiff", dpi = 300, width = 17, height = 10)
+
+
+#5SD 
+
+
+TAGa_5SD <- function_gg(combined_model2_5SD[combined_model2_5SD$class == "TAG" & combined_model2_5SD$MP == FALSE & !is.na(combined_model2_5SD$total_carb)  & combined_model2_5SD$lipidclass %in% species$lipidclass & combined_model2_5SD$Outcome %in% c("global_cort_thickness") ,], jitter = "jitter")
+
+TAGb_5SD <- function_gg(combined_model2_5SD[combined_model2_5SD$class == "TAG" & combined_model2_5SD$MP == FALSE & !is.na(combined_model2_5SD$total_carb)  & combined_model2_5SD$lipidclass %in% species$lipidclass & combined_model2_5SD$Outcome %in% c("MRI_ASEG_TBV_FS6_R1") ,], jitter = "jitter")
+
+TAGc_5SD <- function_gg(combined_model2_5SD[combined_model2_5SD$class == "TAG" & combined_model2_5SD$MP == FALSE & !is.na(combined_model2_5SD$total_carb)  & combined_model2_5SD$lipidclass %in% species$lipidclass & combined_model2_5SD$Outcome %in% c("MRI_ASEG_GM_FS6_R1") ,], jitter = "jitter")
+
+TAGd_5SD <- function_gg(combined_model2_5SD[combined_model2_5SD$class == "TAG" & combined_model2_5SD$MP == FALSE & !is.na(combined_model2_5SD$total_carb)  & combined_model2_5SD$lipidclass %in% species$lipidclass & combined_model2_5SD$Outcome %in% c("MRI_ASEG_WM_FS6_R1") ,], jitter = "jitter")
+
+
+TAG_total_5SD <- ggarrange(TAGa_5SD, TAGb_5SD, TAGc_5SD, TAGd_5SD, nrow = 2, ncol = 2, common.legend = TRUE, legend = "right")
+
+ggsave(TAG_total_5SD, filename = "Fig3_5SD.tiff", dpi = 300, width = 17, height = 20, bg = "white")
+
+#Excluding lipidlowering 
+
+TAGa_excl <- function_gg(combined_model2_excl[combined_model2_excl$class == "TAG" & combined_model2_excl$MP == FALSE & !is.na(combined_model2_excl$total_carb)  & combined_model2_excl$lipidclass %in% species$lipidclass & combined_model2_excl$Outcome %in% c("global_cort_thickness") ,], jitter = "jitter")
+
+TAGb_excl <- function_gg(combined_model2_excl[combined_model2_excl$class == "TAG" & combined_model2_excl$MP == FALSE & !is.na(combined_model2_excl$total_carb)  & combined_model2_excl$lipidclass %in% species$lipidclass & combined_model2_excl$Outcome %in% c("MRI_ASEG_TBV_FS6_R1") ,], jitter = "jitter")
+
+TAGc_excl <- function_gg(combined_model2_excl[combined_model2_excl$class == "TAG" & combined_model2_excl$MP == FALSE & !is.na(combined_model2_excl$total_carb)  & combined_model2_excl$lipidclass %in% species$lipidclass & combined_model2_excl$Outcome %in% c("MRI_ASEG_GM_FS6_R1") ,], jitter = "jitter")
+
+TAGd_excl <- function_gg(combined_model2_excl[combined_model2_excl$class == "TAG" & combined_model2_excl$MP == FALSE & !is.na(combined_model2_excl$total_carb)  & combined_model2_excl$lipidclass %in% species$lipidclass & combined_model2_excl$Outcome %in% c("MRI_ASEG_WM_FS6_R1") ,], jitter = "jitter")
+
+
+TAG_total_excl <- ggarrange(TAGa_excl, TAGb_excl, TAGc_excl, TAGd_excl, nrow = 2, ncol = 2, common.legend = TRUE, legend = "right")
+
+ggsave(TAG_total_excl, filename = "Fig3_excl.tiff", dpi = 300, width = 17, height = 20, bg = "white")
+
+
+
+
+rm(TAGa)
+rm(TAGb)
+rm(TAGc)
+rm(TAGd)
+rm(TAG_total_5SD)
+rm(TAG_total)
+rm(TAGd_5SD)
+rm(TAGc_5SD)
+rm(TAGb_5SD)
+rm(TAGa_5SD)
+rm(TAGa_excl)
+rm(TAGb_excl)
+rm(TAGc_excl)
+rm(TAGd_excl)
+rm(TAG_total_excl)
+
+
+
+```
+
+### Heatmaps
+
+Heatmaps show the raw and adjusted beta estimates by carbons or double bonds in the first fatty acid tail for the relative (mol%) concentrations of the fatty acid composite measures. 
+
+```{r heatmap plots}
+
+#running the plots only on the FA variables with relative concentrations
+
+heatmap_model2 <- heatmap_function(combined_model2[combined_model2$lipidclass %in% composite_MP$lipidclass,])
+
+heatmap_raw <- heatmap_function(combined_model1[combined_model1$lipidclass %in% composite_MP$lipidclass,])
+
+heatmap_excl <- heatmap_function(combined_model2_excl[combined_model2_excl$lipidclass %in% composite_MP$lipidclass,])
+
+heatmap_5SD <- heatmap_function(combined_model2_5SD[combined_model2_5SD$lipidclass %in% composite_MP$lipidclass,])
+
+
+#Running the plots for bonds in one FA
+heatmap2_bonds_model2 <- heatmap_function_bonds(combined_model2[combined_model2$lipidclass %in% composite_MP$lipidclass,])
+
+heatmap2_bonds_model1 <- heatmap_function_bonds(combined_model1[combined_model1$lipidclass %in% composite_MP$lipidclass,])
+
+heatmap2_bond_excl <- heatmap_function_bonds(combined_model2_excl[combined_model2_excl$lipidclass %in% composite_MP$lipidclass,])
+
+heatmap2_bond_5SD <- heatmap_function_bonds(combined_model2_5SD[combined_model2_5SD$lipidclass %in% composite_MP$lipidclass,])
+
+#Saving the plots
+
+total <- ggarrange(heatmap_raw, heatmap_model2, labels = c("Raw", "Adjusted"), common.legend = TRUE, legend = "bottom", ncol = 1, nrow =2)
+ggsave(total, filename = "Fig4.tiff", dpi = 300, width = 17, height = 12, bg = "white")
+
+total_bonds <- ggarrange(heatmap2_bonds_model1, heatmap2_bonds_model2, labels = c("Raw", "Adjusted"), common.legend = TRUE, legend = "bottom", ncol = 1, nrow =2)
+
+ggsave(total_bonds, filename = "Fig6.tiff", dpi = 300, width = 17, height = 12, bg = "white")
+
+ggsave(heatmap_5SD, filename = "Fig4_5SD.tiff", dpi = 300, width = 15, height = 8)
+ggsave(heatmap_excl, filename = "Fig4_excl.tiff", dpi = 300, width = 18, height = 9)
+
+ggsave(heatmap2_bond_5SD, filename = "Fig6_5SD.tiff", dpi = 300, width = 15, height = 8)
+ggsave(heatmap2_bond_excl, filename = "Fig6_excl.tiff", dpi = 300, width = 18, height = 9)
+
+rm(heatmap_5SD)
+rm(heatmap_excl)
+rm(heatmap_raw)
+rm(heatmap_model2)
+rm(heatmap2_bond_5SD)
+rm(heatmap2_bond_excl)
+rm(heatmap2_bonds_model1)
+rm(heatmap2_bonds_model2)
+
+```
+
+
+### Forest plots
+
+The forest plot shows the associations between the total FA concentrations and cortical thickness and brain volumes for the relative concentrations. 
+
+```{r total forest}
+
+#Running the forest plots 
+relative_forest <- totals_forest_plot(combined_model2, mol = T)
+relative_forest_model1 <- totals_forest_plot(combined_model1, mol = T)
+
+#5SD 
+
+relative_forest_5SD <- totals_forest_plot(combined_model2_5SD, mol = T)
+
+#excluding lipid outlier
+
+relative_forest_excl <- totals_forest_plot(combined_model2_excl, mol = T)
+
+#Saving plots 
+
+total <- ggarrange(relative_forest_model1, relative_forest, common.legend = TRUE, legend = "top", nrow = 2, ncol = 1, labels = c("Raw", "Adjusted"))
+ggsave(total, filename = "Fig5.tiff", dpi = 300, width = 18, height = 15, bg = "white")
+
+ggsave(relative_forest_excl, filename = "Fig5_excl.tiff", dpi = 300, width = 18, height = 15, bg = "white")
+ggsave(relative_forest_5SD, filename = "Fig5_5SD.tiff", dpi = 300, width = 18, height = 15, bg = "white")
+
+
+rm(relative_forest_model1)
+rm(relative_forest)
+rm(relative_forest_excl)
+rm(relative_forest_5SD)
+```
+
+
+
+

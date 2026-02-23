@@ -1,0 +1,435 @@
+# Loading the dataset
+
+
+```{r loading the data, echo=FALSE}
+
+library(dplyr)
+library(ggplot2)
+library(kableExtra)
+library(ggpubr)
+library(tibble)
+
+#Setting up 
+options(repr.matrix.max.rows=20)
+knitr::opts_chunk$set(warning = FALSE)
+options(repr.plot.width=5, repr.plot.height=5)
+
+#Sourcing the functions 
+source("Functions_general_brain.R")
+
+load(file = "/path/complete_data.rdata")
+
+#Overview of lipids 
+lipids_true <- select_lipids(complete_data)
+
+lipids <- complete_data[,lipids_true$all]
+
+lipids <- lipids %>% 
+  select(contains("BIO_MTB"), -contains("ANALYSIS"), -contains("MP")) %>% 
+  t() %>% 
+  as.data.frame()
+
+lipids <- tibble::rownames_to_column(lipids, "names")
+
+lipids <- lipids %>% 
+  select(names) %>%  
+  as.data.frame()
+
+#Getting class and bonds etc. from the rownames 
+lipids <- cbind(lipids, prep_data(lipids$names))
+
+Lipid_Brain <- complete_data
+
+#Removing people without Metabolon data
+Lipid_Brain <- Lipid_Brain[!is.na(Lipid_Brain$BIO_MTB_LIPID_ANALYSIS_DATE_R1),]
+paste(nrow(Lipid_Brain), "Participants with lipids")
+
+#Removing people without MRI data
+Lipid_Brain <- Lipid_Brain[!is.na(Lipid_Brain$MRI_ASEG_ETIV_FS6_R1),]
+paste(nrow(Lipid_Brain), "Participants with MRI") 
+
+#Relabeling batch effect variable 
+unique(Lipid_Brain$BIO_MTB_LIPID_ANALYSIS_DATE_R1)
+
+Lipid_Brain$batch <- Lipid_Brain$BIO_MTB_LIPID_ANALYSIS_DATE_R1 
+Lipid_Brain$batch[Lipid_Brain$batch == "2018-09-28"] <- "Batch 2"
+Lipid_Brain$batch[Lipid_Brain$batch == "2018-01-25"] <- "Batch 1"
+Lipid_Brain$batch[Lipid_Brain$batch == "2020-03-22"] <- "Batch 3"
+Lipid_Brain$batch[Lipid_Brain$batch == "2021-07-31"] <- "Batch 4"
+
+#Removing those with missings in covariates
+Lipid_Brain <- Lipid_Brain[!is.na(Lipid_Brain$BIO_BLOOD_HDL_R1),]
+
+```
+
+
+# Outcome variable 
+
+A global cortical thickness variable is created. 
+
+```{r creating new variables, echo=FALSE}
+
+#Creating global cortical thickness value
+
+Lipid_Brain$global_cort_thickness <- (Lipid_Brain$MRI_APARC_THICKMEAN_CORTEX_LH_LH_FS6_R1+Lipid_Brain$MRI_APARC_THICKMEAN_CORTEX_RH_LH_FS6_R1)/2
+
+```
+
+## Volumes 
+
+### Cleaning up the volumes 
+
+The units are in mm3, so by dividing them by a 1000, we get mL. 
+
+The data have all been QC'ed. So, no outliers have to be excluded. 
+
+
+```{r deselecting outliers, echo=FALSE}
+
+#Rescaling the variables to mL 
+Lipid_Brain$MRI_ASEG_GM_FS6_R1 <- Lipid_Brain$MRI_ASEG_GM_FS6_R1/1000
+Lipid_Brain$MRI_ASEG_WM_FS6_R1 <- Lipid_Brain$MRI_ASEG_WM_FS6_R1/1000
+Lipid_Brain$MRI_ASEG_TBV_FS6_R1 <- Lipid_Brain$MRI_ASEG_TBV_FS6_R1/1000
+Lipid_Brain$MRI_ASEG_ETIV_FS6_R1 <- Lipid_Brain$MRI_ASEG_ETIV_FS6_R1/1000
+
+
+```
+
+
+As log-transformation did not do much for normality, it was decided to keep the non-log transformed volumes. 
+
+### Transformation of the volumes 
+
+Because some volumes are very different in terms of their volumes, to allow good comparisons, we scale the MRI volumetric data. 
+
+## Cortical thickness 
+
+### Cleaning up the cortical thickness variable 
+
+The cortical thickness variable is a variable expressed in mm. Any variable below 2 is an outlier. In this code, the dataset for the analysis on cortical thickness is also defined (Lipid_Cortex). No outliers were detected this way. 
+
+```{r removing outliers cortex, echo=FALSE}
+#Removing the outliers, lower than 2
+
+Out <- (Lipid_Brain$global_cort_thickness <2) 
+sum(Out==TRUE)
+Lipid_Cortex <- subset(Lipid_Brain, (Out==FALSE))
+
+
+ggplot(Lipid_Cortex, aes(x=BASE_AGE1_R1, y=global_cort_thickness, color= BASE_SEX_R1)) + 
+  geom_point(size = 1.5) + 
+  xlab("Age (in years)") + 
+  ylab("Average cortical thickness") + 
+  geom_smooth(method="loess", aes(group=BASE_SEX_R1, color=BASE_SEX_R1)) +
+  scale_color_manual(values=c("darkmagenta", "darkcyan"), name= "Sex", labels=c("Female", "Male")) 
+
+rm(Out)
+
+#No outliers had to be excluded here  
+```
+
+
+# Lipids cleaning 
+
+In this part, I remove the lipids with a too large amount of missings and rescale the lipids to a z score to make the interpretation easier. Furtermore, a naming error is fixed manually. Any lipids with at least 10% of the participants having information. 
+
+```{r removing missings, echo=FALSe}
+
+#Removing missings (fewer tbhan 10% of participants have it) - Volumes
+Lipid_Brain_nas <- Lipid_Brain %>%
+  dplyr::select(everything()) %>%  # replace to your needs
+  summarise_all(funs(sum(is.na(.))))
+
+Lipid_Brain_nas <- as.numeric(Lipid_Brain_nas)
+Lipid_Brain <- Lipid_Brain[,Lipid_Brain_nas < 0.9*nrow(Lipid_Brain)]
+
+rm(Lipid_Brain_nas)
+
+
+#Selecting the unique lipids - Volumes
+Lipids_nonFA <- Lipid_Brain %>% 
+  dplyr::select(contains("BIO_MTB"), -contains("ANALYSIS")) %>% 
+  dplyr::select(contains("CER") & contains("FA"), 
+         contains("SM") & contains("FA"),
+         contains("CE") & contains("FA"), 
+         contains("MAG") & contains("FA"), 
+         contains("LPE") & contains("FA"), 
+         contains("LPC") & contains("FA"))
+
+Lipids_doubles <- Lipid_Brain %>% 
+  dplyr::select(contains("BIO_MTB_LIPID_DAG"), 
+         contains("BIO_MTB_LIPID_TAG"),
+         contains("BIO_MTB_LIPID_PC"),
+         contains("BIO_MTB_LIPID_PE"),
+         contains("BIO_MTB_LIPID_PI")) 
+
+totals <- Lipid_Brain %>% 
+  dplyr::select(contains("TOTAL"), 
+         BIO_MTB_LIPID_CER_R1, 
+         BIO_MTB_LIPID_CER_MP_R1, 
+         BIO_MTB_LIPID_HCER_R1, 
+         BIO_MTB_LIPID_HCER_MP_R1, 
+         BIO_MTB_LIPID_DCER_R1, 
+         BIO_MTB_LIPID_DCER_MP_R1, 
+         BIO_MTB_LIPID_LCER_R1, 
+         BIO_MTB_LIPID_LCER_MP_R1, 
+         BIO_MTB_LIPID_SM_R1, 
+         BIO_MTB_LIPID_SM_MP_R1, 
+         BIO_MTB_LIPID_CE_R1, 
+         BIO_MTB_LIPID_CE_MP_R1, 
+         BIO_MTB_LIPID_MAG_R1, 
+         BIO_MTB_LIPID_MAG_MP_R1, 
+         BIO_MTB_LIPID_LPC_R1, 
+         BIO_MTB_LIPID_LPC_MP_R1, 
+         BIO_MTB_LIPID_LPE_R1, 
+         BIO_MTB_LIPID_LPE_MP_R1, 
+         )
+
+
+#Totals 
+lipids_complete <- as.data.frame(cbind(Lipids_nonFA, Lipids_doubles))
+lipids_complete <- lipids_complete %>% 
+  dplyr::select(-BIO_MTB_LIPID_DAG_R1, 
+         -BIO_MTB_LIPID_DAG_MP_R1, 
+         -BIO_MTB_LIPID_TAG_R1, 
+         -BIO_MTB_LIPID_TAG_MP_R1,
+         -BIO_MTB_LIPID_PC_R1, 
+         -BIO_MTB_LIPID_PC_MP_R1, 
+         -BIO_MTB_LIPID_PE_MP_R1, 
+         -BIO_MTB_LIPID_PE_R1, 
+         -BIO_MTB_LIPID_PI_R1, 
+         -BIO_MTB_LIPID_PI_MP_R1) 
+
+lipids_complete <- as.data.frame(cbind(Lipids_nonFA, Lipids_doubles, totals))
+
+#Combining full datasets without scaling it 
+
+Metadata <- Lipid_Brain %>% 
+  dplyr::select(-contains("_MTB_"))
+
+Lipid_Brain <- cbind(Metadata, lipids_complete)
+
+rm(lipids_true)
+rm(Lipids_nonFA)
+rm(totals)
+rm(Lipids_doubles)
+
+
+```
+
+# Excluded versus included 
+
+```{r testing differences between included and excluded}
+
+library(tableone)
+
+#structural brain data####
+excluded <- complete_data[!(complete_data$PSNN %in% Lipid_Brain$PSNN),]
+included <- Lipid_Brain 
+
+excluded <- excluded %>% 
+  dplyr::mutate(MRI_ASEG_TBV_FS6_R1 = MRI_ASEG_TBV_FS6_R1/1000, MRI_ASEG_GM_FS6_R1 = MRI_ASEG_GM_FS6_R1/1000, MRI_ASEG_WM_FS6_R1 = MRI_ASEG_WM_FS6_R1/1000) %>% 
+  dplyr::mutate(global_cort_thickness = (MRI_APARC_THICKMEAN_CORTEX_LH_LH_FS6_R1+MRI_APARC_THICKMEAN_CORTEX_RH_LH_FS6_R1)/2) 
+
+new <- included %>% dplyr::mutate(dt = "included") %>% dplyr::full_join(excluded %>% mutate(dt = "excluded"))
+
+res_aov <- aov(BASE_AGE1_R1 ~ dt + BASE_SEX_R1, data = new)
+res_aov <- aov(BIO_BLOOD_LDL_R1 ~ dt + BASE_SEX_R1 + BASE_AGE1_R1, data = new)
+res_aov <- aov(BIO_BLOOD_HDL_R1 ~ dt + BASE_SEX_R1 + BASE_AGE1_R1, data = new)
+res_aov <- aov(MRI_ASEG_TBV_FS6_R1 ~ dt + BASE_SEX_R1 + BASE_AGE1_R1, data = new)
+res_aov <- aov(MRI_ASEG_WM_FS6_R1 ~ dt + BASE_SEX_R1 + BASE_AGE1_R1, data = new)
+res_aov <- aov(MRI_ASEG_GM_FS6_R1 ~ dt + BASE_SEX_R1 + BASE_AGE1_R1, data = new)
+res_aov <- aov(global_cort_thickness ~ dt + BASE_SEX_R1 + BASE_AGE1_R1, data = new)
+log <- glm(family = "binomial", formula = BASE_SEX_R1 ~ dt + BASE_AGE1_R1, data = new)
+
+# Create a variable list which we want in Tableone
+listVars <- c("BASE_AGE1_R1", "BASE_SEX_R1", "BIO_BLOOD_LDL_R1", "BIO_BLOOD_HDL_R1", "MRI_ASEG_TBV_FS6_R1", "MRI_ASEG_WM_FS6_R1", "MRI_ASEG_GM_FS6_R1", "global_cort_thickness")
+# Define categorical variables
+catVars <- c("BASE_SEX_R1")
+
+table1 <- CreateTableOne(vars = listVars, data = included, factorVars = catVars)
+table2 <- CreateTableOne(vars = listVars, data = excluded, factorVars = catVars)
+
+a <- print(table1,missing = TRUE, catDigits = 1, contDigits = 1, quote = TRUE, noSpaces = TRUE)
+b <- print(table2,missing = TRUE, catDigits = 1, contDigits = 1, quote = TRUE, noSpaces = TRUE)
+
+as.data.frame(a)
+as.data.frame(b)
+write.csv(a,"/Users/landstrae/Documents/Research/General_brain/Results/Overview/excluded_included.csv")
+
+rm(new)
+rm(a)
+rm(included)
+rm(excluded)
+rm(table1)
+
+
+```
+
+#Population characterstics tables
+
+```{r characteristics population, echo=FALSE}
+
+library(stringr)
+
+#Overview of lipids in the dataset
+
+overview_lipids <- Lipid_Brain %>% 
+  dplyr::select(contains("MTB")) %>% 
+  dplyr::select(-contains("0"), -contains("2"), -contains("FA"), -contains("3"), -contains("4"), -contains("6"), -contains("7"), -contains("ANALYSIS"), -contains("8"))
+
+overview_averages <- as.data.frame(apply(overview_lipids, 2, function(x) c(
+  "Mean"= mean(x,na.rm=TRUE),
+  "sd" = sd(x),
+  "Minimum" = min(x),
+  "Maximum" = max(x), 
+    "n" = length(x)
+                    )
+))
+
+#Switches columns to rows
+overview_averages <- as.data.frame(t(overview_averages))
+overview_averages <- cbind(rownames(overview_averages), data.frame(overview_averages, row.names=NULL))
+
+#Getting a clean name 
+split <- as.data.frame(str_split(overview_averages$`rownames(overview_averages)`, "_", simplify=TRUE))
+overview_averages$name <- split$V4
+overview_averages$MP <- split$V5
+
+overview_averages$mol <- NA
+overview_averages$mol[overview_averages$MP == "MP"] <- "(mol%)"
+overview_averages$mol[overview_averages$MP != "MP"] <- "(nmol)"
+
+overview_averages$combined_name <- paste(overview_averages$name, overview_averages$mol)
+
+#Getting mean (sd) and range
+overview_averages[,2:5] <- round(overview_averages[,2:5], digits=3)
+overview_averages$mean2 <- paste0(overview_averages$Mean, " (", overview_averages$sd, ")")
+overview_averages$range <- paste0(overview_averages$Minimum, " - ", overview_averages$Maximum)
+
+overview_averages <- overview_averages[,10:12]
+
+# overview of covariates and outcomes 
+
+# Create a variable list which we want in Tableone
+listVars <- c("BASE_SEX_R1", "BASE_AGE1_R1", "BIO_BLOOD_HDL_R1", "BIO_BLOOD_LDL_R1", "MRI_ASEG_WM_FS6_R1", "MRI_ASEG_GM_FS6_R1", "MRI_ASEG_TBV_FS6_R1", "global_cort_thickness", "ANTHRO_BMI_R1", "HYPERTENSION_R1", "PHARMA_LIPIDLOWERING_V2_R1", "QUEST_SES_EDU_ISCED11_R1")
+
+# Define categorical variables
+catVars <- c("BASE_SEX_R1", "HYPERTENSION_R1", "PHARMA_LIPIDLOWERING_V2_R1", "QUEST_SES_EDU_ISCED11_R1")
+table1 <- CreateTableOne(vars = listVars, data = Lipid_Brain, factorVars = catVars)
+
+ab <- print(table1,missing = TRUE, catDigits = 1, contDigits = 2, quote = TRUE, noSpaces = TRUE)
+
+write.csv(ab, file = "/path/table1.csv")
+
+rm(table1)
+rm(listVars)
+rm(catVars)
+kable(ab, caption = "Sample characteristics")
+rm(ab)
+
+rm(overview_averages)
+rm(overview_lipids)
+rm(split)
+
+
+
+```
+
+
+
+# scaling and transformation of variables 
+
+Next, due to large differences in the concentration of certain lipids, the lipids are scaled. 
+
+```{r scaling the lipids, echo=FALSE}
+
+#Volumes
+
+Metadata <- Lipid_Brain %>% 
+  dplyr::select(-contains("_MTB_"))
+
+
+#Remove 5SD for the sensitivity analyses 
+ 
+  Lipids_5SD <- apply(lipids_complete, 2, function(x) { 
+  sd <- sd(x, na.rm = TRUE)
+  mean <- mean(x, na.rm = TRUE)
+  cond <- mean + 5*sd 
+  cond2 <- mean - 5*sd 
+  ret <- ifelse( x > cond | x < cond2, NA, x)
+  return(ret)
+  })
+
+
+Lipids_5SD <- as.data.frame(Lipids_5SD)
+
+#Logtransformation 
+lipids_complete <- apply(lipids_complete, 2, function(x) { 
+  ret <- log(x)
+  return(ret)
+  })
+
+lipids_complete_5SD <- apply(Lipids_5SD, 2, function(x) { 
+ ret <- log(x)
+ return(ret)
+ })
+
+
+rm(Lipids_5SD)
+
+#Scaling 
+
+lipids_complete <- as.data.frame(apply(lipids_complete, 2, scale2))
+lipids_complete_5SD <- as.data.frame(apply(lipids_complete_5SD, 2, scale2))
+
+#Combining the datasets
+Lipid_Brain <- cbind(Metadata, lipids_complete)
+Lipid_Brain_5SD <- cbind(Metadata, lipids_complete_5SD)
+
+rm(Metadata)
+
+```
+
+
+
+
+```{r scaling the MRI variables, echo=FALSE }
+
+#Scaling the MRI variables 
+
+Lipid_Brain[c("MRI_ASEG_GM_FS6_R1", "MRI_ASEG_WM_FS6_R1","MRI_ASEG_TBV_FS6_R1")] <- lapply(Lipid_Brain[c("MRI_ASEG_GM_FS6_R1", "MRI_ASEG_WM_FS6_R1","MRI_ASEG_TBV_FS6_R1")], function(x) c(scale2(x)))
+
+#5SD
+
+Lipid_Brain_5SD[c("MRI_ASEG_GM_FS6_R1", "MRI_ASEG_WM_FS6_R1","MRI_ASEG_TBV_FS6_R1")] <- lapply(Lipid_Brain_5SD[c("MRI_ASEG_GM_FS6_R1", "MRI_ASEG_WM_FS6_R1","MRI_ASEG_TBV_FS6_R1")], function(x) c(scale2(x)))
+
+
+```
+
+```{r removal of datasets, echo=FALSE}
+
+rm(lipids_complete)
+rm(lipids_complete_5SD)
+
+```
+
+
+```{r scaling cortical thcikness, echo=FALSE}
+
+Lipid_Brain["global_cort_thickness"] <- lapply(Lipid_Brain["global_cort_thickness"], function(x) c(scale2(x)))
+
+Lipid_Brain_5SD["global_cort_thickness"] <- lapply(Lipid_Brain_5SD["global_cort_thickness"], function(x) c(scale2(x)))
+
+
+```
+
+
+```{r saving datasets}
+
+saveRDS(Lipid_Brain, file = "/path/Lipid_Brain_cleaned.rds")
+saveRDS(Lipid_Brain_5SD, file = "/path/Lipid_Brain_cleaned_SD.rds")
+
+
+```
+

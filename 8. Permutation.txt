@@ -1,0 +1,131 @@
+#Normal
+
+#Setting the path 
+path="GLM_PATH"
+
+cd $path
+
+#Total FA_15_0
+
+mri_glmfit-sim --glmdir glm/FA15_0_MP/lh.AP.M4.15.glm --perm 1000 1.3 abs --cwp 0.05 --2spaces --seed 5 > glmfit-sim-FA15_0_MP-lh.AP_M4.15.log &
+mri_glmfit-sim --glmdir glm/FA15_0_MP/rh.AP.M4.15.glm --perm 1000 1.3 abs --cwp 0.05 --2spaces --seed 5 > glmfit-sim-FA15_0_MP-rh.AP_M4.15.log 
+
+
+
+#Total16_0
+
+mri_glmfit-sim --glmdir glm/FA16_0_MP/lh.AP.M4.15.glm --perm 1000 1.3 abs --cwp 0.05 --2spaces --seed 5 > glmfit-sim-FA16_0_MP-lh.AP_M4.15.log &
+mri_glmfit-sim --glmdir glm/FA16_0_MP/rh.AP.M4.15.glm --perm 1000 1.3 abs --cwp 0.05 --2spaces --seed 5 > glmfit-sim-FA16_0_MP-rh.AP_M4.15.log 
+
+#Total22_0
+
+mri_glmfit-sim --glmdir $path/glm/FA22_0_MP/lh.AP.M4.15.glm --perm 1000 1.3 abs --cwp 0.05 --2spaces --seed 5 > glmfit-sim-FA22_0_MP-lh.AP_M4.15.log&
+mri_glmfit-sim --glmdir $path/glm/FA22_0_MP/rh.AP.M4.15.glm --perm 1000 1.3 abs --cwp 0.05 --2spaces --seed 5 > glmfit-sim-FA22_0_MP-rh.AP_M4.15.log
+
+
+#Total22_1
+
+mri_glmfit-sim --glmdir $path/glm/FA22_1_MP/lh.AP.M4.15.glm --perm 1000 1.3 abs --cwp 0.05 --2spaces --seed 5 > glmfit-sim-FA22_1_MP-lh.AP_M4.15.log&
+mri_glmfit-sim --glmdir $path/glm/FA22_1_MP/rh.AP.M4.15.glm --perm 1000 1.3 abs --cwp 0.05 --2spaces --seed 5 > glmfit-sim-FA22_1_MP-rh.AP_M4.15.log
+
+
+#Still need to be done: 
+
+#16_1
+
+mri_glmfit-sim --glmdir glm/FA16_1_MP/lh.AP.M4.15.glm --perm 1000 1.3 abs --cwp 0.05 --2spaces --seed 5 > glmfit-sim-FA16_1_MP-lh.AP_M4.15.log &
+mri_glmfit-sim --glmdir glm/FA16_1_MP/rh.AP.M4.15.glm --perm 1000 1.3 abs --cwp 0.05 --2spaces --seed 5 > glmfit-sim-FA16_1_MP-rh.AP_M4.15.log 
+
+
+#Total FA18_2
+
+mri_glmfit-sim --glmdir glm/FA18_2_MP/lh.AP.M4.15.glm --perm 1000 1.3 abs --cwp 0.05 --2spaces --seed 5 > glmfit-sim-FA18_2_MP-lh.AP_M4.15.log &
+mri_glmfit-sim --glmdir glm/FA18_2_MP/rh.AP.M4.15.glm --perm 1000 1.3 abs --cwp 0.05 --2spaces --seed 5 > glmfit-sim-FA18_2_MP-rh.AP_M4.15.log 
+
+
+
+
+
+
+
+
+
+#Version server
+
+path="GLM_PATH"
+cd path
+
+#TOTAL15_0
+
+mri_glmfit-sim --glmdir /glm/BIO_MTB_LIPID_TOTAL_FA15_0_MP_R1/lh.AP.M4.15.glm --perm 1000 2 pos --cwp 0.05 --2spaces > glmfit-sim-BIO_MTB_LIPID_TOTAL_FA15_0_MP_R1-lh.AP_M4.15.log
+
+mri_glmfit-sim --glmdir $path/glm/BIO_MTB_LIPID_TOTAL_FA15_0_MP_R1/rh.AP.M4.15.glm --perm 1000 2 pos --cwp 0.05 --2spaces > glmfit-sim-BIO_MTB_LIPID_TOTAL_FA15_0_MP_R1-rh.AP_M4.15.log
+
+
+#Total16_0
+
+mri_glmfit-sim --glmdir $path/glm/BIO_MTB_LIPID_TOTAL_FA16_0_MP_R1/lh.AP.M4.15.glm --perm 1000 2 pos --cwp 0.05 --2spaces > glmfit-sim-BIO_MTB_LIPID_TOTAL_FA16_0_MP_R1-lh.AP_M4.15.log
+
+mri_glmfit-sim --glmdir $path/glm/BIO_MTB_LIPID_TOTAL_FA16_0_MP_R1/rh.AP.M4.15.glm --perm 1000 2 pos --cwp 0.05 --2spaces > glmfit-sim-BIO_MTB_LIPID_TOTAL_FA16_0_MP_R1-rh.AP_M4.15.log
+
+
+#16_1 
+
+
+mri_glmfit-sim --glmdir $path/glm/BIO_MTB_LIPID_TOTAL_FA16_1_MP_R1/lh.AP.M4.15.glm --perm 1000 2 pos --cwp 0.05 --2spaces > glmfit-sim-BIO_MTB_LIPID_TOTAL_FA16_1_MP_R1-lh.AP_M4.15.log
+
+mri_glmfit-sim --glmdir $path/glm/BIO_MTB_LIPID_TOTAL_FA16_1_MP_R1/rh.AP.M4.15.glm --perm 1000 2 pos --cwp 0.05 --2spaces > glmfit-sim-BIO_MTB_LIPID_TOTAL_FA16_1_MP_R1-rh.AP_M4.15.log
+
+#18_2 
+
+mri_glmfit-sim --glmdir $path/glm/BIO_MTB_LIPID_TOTAL_FA18_2_MP_R1/lh.AP.M4.15.glm --perm 1000 2 pos --cwp 0.05 --2spaces > glmfit-sim-BIO_MTB_LIPID_TOTAL_FA18_2_MP_R1-lh.AP_M4.15.log
+
+mri_glmfit-sim --glmdir $path/glm/BIO_MTB_LIPID_TOTAL_FA18_2_MP_R1/rh.AP.M4.15.glm --perm 1000 2 pos --cwp 0.05 --2spaces > glmfit-sim-BIO_MTB_LIPID_TOTAL_FA18_2_MP_R1-rh.AP_M4.15.log
+
+
+#22_0 
+mri_glmfit-sim --glmdir $path/glm/BIO_MTB_LIPID_TOTAL_FA22_0_MP_R1/lh.AP.M4.15.glm --perm 1000 2 pos --cwp 0.05 --2spaces > glmfit-sim-BIO_MTB_LIPID_TOTAL_FA22_0_MP_R1-lh.AP_M4.15.log
+
+mri_glmfit-sim --glmdir $path/glm/BIO_MTB_LIPID_TOTAL_FA22_0_MP_R1/rh.AP.M4.15.glm --perm 1000 2 pos --cwp 0.05 --2spaces > glmfit-sim-BIO_MTB_LIPID_TOTAL_FA22_0_MP_R1-rh.AP_M4.15.log
+
+
+
+#22_1
+mri_glmfit-sim --glmdir $path/glm/BIO_MTB_LIPID_TOTAL_FA22_1_MP_R1/lh.AP.M4.15.glm --perm 1000 2 pos --cwp 0.05 --2spaces > glmfit-sim-BIO_MTB_LIPID_TOTAL_FA22_1_MP_R1-lh.AP_M4.15.log
+
+mri_glmfit-sim --glmdir $path/glm/BIO_MTB_LIPID_TOTAL_FA22_1_MP_R1/rh.AP.M4.15.glm --perm 1000 2 pos --cwp 0.05 --2spaces > glmfit-sim-BIO_MTB_LIPID_TOTAL_FA22_1_MP_R1-rh.AP_M4.15.log
+
+
+
+
+
+#Nohups 
+
+
+nohup ./mri_glmfit-sim --glmdir glm/BIO_MTB_LIPID_TOTAL_FA15_0_MP_R1/lh.AP.M4.15.glm --perm 1000 1.3 abs --cwp 0.05 --2spaces > glmfit-sim-BIO_MTB_LIPID_TOTAL_FA15_0_MP_R1-lh.AP_M4.15.log &
+nohup ./mri_glmfit-sim --glmdir glm/BIO_MTB_LIPID_TOTAL_FA15_0_MP_R1/rh.AP.M4.15.glm --perm 1000 1.3 abs --cwp 0.05 --2spaces > glmfit-sim-BIO_MTB_LIPID_TOTAL_FA15_0_MP_R1-rh.AP_M4.15.log 
+
+#Total16_0 
+
+nohup ./mri_glmfit-sim --glmdir glm/BIO_MTB_LIPID_TOTAL_FA16_0_MP_R1/lh.AP.M4.15.glm --perm 1000 1.3 abs --cwp 0.05 --2spaces > glmfit-sim-BIO_MTB_LIPID_TOTAL_FA16_0_MP_R1-lh.AP_M4.15.log &
+nohup ./mri_glmfit-sim --glmdir glm/BIO_MTB_LIPID_TOTAL_FA16_0_MP_R1/rh.AP.M4.15.glm --perm 1000 1.3 abs --cwp 0.05 --2spaces > glmfit-sim-BIO_MTB_LIPID_TOTAL_FA16_0_MP_R1-rh.AP_M4.15.log 
+
+#16_1
+
+nohup ./mri_glmfit-sim --glmdir glm/BIO_MTB_LIPID_TOTAL_FA16_1_MP_R1/lh.AP.M4.15.glm --perm 1000 1.3 abs --cwp 0.05 --2spaces > glmfit-sim-BIO_MTB_LIPID_TOTAL_FA16_1_MP_R1-lh.AP_M4.15.log &
+nohup ./mri_glmfit-sim --glmdir glm/BIO_MTB_LIPID_TOTAL_FA16_1_MP_R1/rh.AP.M4.15.glm --perm 1000 1.3 abs --cwp 0.05 --2spaces > glmfit-sim-BIO_MTB_LIPID_TOTAL_FA16_1_MP_R1-rh.AP_M4.15.log 
+
+#18_2
+
+nohup ./mri_glmfit-sim --glmdir glm/BIO_MTB_LIPID_TOTAL_FA18_2_MP_R1/lh.AP.M4.15.glm --perm 1000 1.3 abs --cwp 0.05 --2spaces > glmfit-sim-BIO_MTB_LIPID_TOTAL_FA18_2_MP_R1-lh.AP_M4.15.log &
+nohup ./mri_glmfit-sim --glmdir glm/BIO_MTB_LIPID_TOTAL_FA18_2_MP_R1/rh.AP.M4.15.glm --perm 1000 1.3 abs --cwp 0.05 --2spaces > glmfit-sim-BIO_MTB_LIPID_TOTAL_FA18_2_MP_R1-rh.AP_M4.15.log 
+
+#22_0 
+
+nohup ./mri_glmfit-sim --glmdir glm/BIO_MTB_LIPID_TOTAL_FA22_0_MP_R1/lh.AP.M4.15.glm --perm 1000 1.3 abs --cwp 0.05 --2spaces > glmfit-sim-BIO_MTB_LIPID_TOTAL_FA22_0_MP_R1-lh.AP_M4.15.log &
+nohup ./mri_glmfit-sim --glmdir glm/BIO_MTB_LIPID_TOTAL_FA22_0_MP_R1/rh.AP.M4.15.glm --perm 1000 1.3 abs --cwp 0.05 --2spaces > glmfit-sim-BIO_MTB_LIPID_TOTAL_FA22_0_MP_R1-rh.AP_M4.15.log 
+
+#22_1
+nohup ./mri_glmfit-sim --glmdir glm/BIO_MTB_LIPID_TOTAL_FA22_1_MP_R1/lh.AP.M4.15.glm --perm 1000 1.3 abs --cwp 0.05 --2spaces > glmfit-sim-BIO_MTB_LIPID_TOTAL_FA22_1_MP_R1-lh.AP_M4.15.log &
+nohup ./mri_glmfit-sim --glmdir glm/BIO_MTB_LIPID_TOTAL_FA22_1_MP_R1/rh.AP.M4.15.glm --perm 1000 1.3 abs --cwp 0.05 --2spaces > glmfit-sim-BIO_MTB_LIPID_TOTAL_FA22_1_MP_R1-rh.AP_M4.15.log 
+

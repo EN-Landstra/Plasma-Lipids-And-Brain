@@ -1,0 +1,230 @@
+---
+title: "Analyses Brain & Lipids"
+author: "Elvire Landstra"
+date: "22-02-2026"
+output:
+  html_document: default
+  pdf_document: default
+---
+
+
+# Running the linear models 
+
+```{r functions and data }
+library(dplyr)
+library(ggplot2)
+library(pheatmap)
+
+source("Functions_general_brain.R")
+
+Lipid_Brain <- readRDS(file = "/path/Lipid_Brain_cleaned.rds")
+Lipid_Brain_5SD <- readRDS(file = "/path/Lipid_Brain_cleaned_SD.rds")
+
+```
+
+### Models for volumes and cortical thickness 
+
+Model 1 was unadjusted. Model 2 was adjusted for sex, age, LDL-C, HDL-C and estimated intracranial volume (where applicable)
+
+```{r running models cortical thickness, echo=FALSE}
+
+#Selecting IVs 
+
+absolute <- Lipid_Brain %>% 
+  dplyr::select(contains("MTB"), -contains("MP"))
+
+relative <- Lipid_Brain %>% 
+  dplyr::select(contains("MTB") & contains("MP"))
+
+#Defining DV  
+
+DV <- c("global_cort_thickness")
+
+  #Model 2, adjusted for LDL/HDL/Age and Sex 
+
+linear_cort_inter_model2 <- rbind(linear_models(data = Lipid_Brain, 
+                                                  method = "model 2", 
+                                                  lipids = absolute, 
+                                                  DV = DV, 
+                                                  covars = "BASE_AGE1_R1 + BIO_BLOOD_LDL_R1 + BIO_BLOOD_HDL_R1"), 
+                                    linear_models(Lipid_Brain, 
+                                                  method = "model 2", 
+                                                  lipids = relative, 
+                                                  DV = DV, 
+                                                  covars = "BASE_AGE1_R1 + BIO_BLOOD_LDL_R1 + BIO_BLOOD_HDL_R1")) 
+  
+linear_cort_inter_model <- rbind(linear_models_nointer(data = Lipid_Brain, 
+                                                           method = "model 1", 
+                                                           lipids = absolute, 
+                                                           DV = DV), 
+                                     linear_models_nointer(Lipid_Brain, 
+                                                           method = "model 1", 
+                                                           lipids = relative, 
+                                                           DV = DV)) 
+
+```
+
+```{r Cortical thickness 5SD, echo =FALSE }
+
+
+
+#Taking out values in lipids that are above 5SD away from the mean 
+#Model2 is adjusted for LDL/HDL/Age/Sex
+  
+linear_cort_inter_model2_5SD <- rbind(linear_models(Lipid_Brain_5SD, 
+                                                    method = "model 2 (5SD)", 
+                                                    lipids = absolute, 
+                                                    DV = DV, 
+                                                    covars = "BASE_AGE1_R1 + BIO_BLOOD_HDL_R1 + BIO_BLOOD_LDL_R1"), 
+                                      linear_models(Lipid_Brain_5SD, 
+                                                    method = "model 2 (5SD)", 
+                                                    lipids = relative, 
+                                                    DV = DV, 
+                                                    covars = "BASE_AGE1_R1 + BIO_BLOOD_HDL_R1 + BIO_BLOOD_LDL_R1")) 
+                                          
+rm(absolute)
+rm(relative)
+rm(DV) 
+```
+
+
+```{r Volumes, echo = FALSE}
+
+#Selecting the absolute and relative lipids as IVs 
+absolute <- Lipid_Brain %>% 
+  dplyr::select(contains("MTB"), -contains("MP"))
+
+relative <- Lipid_Brain %>% 
+  dplyr::select(contains("MTB") & contains("MP"))
+
+#Defining DV  
+
+DV <- c("MRI_ASEG_GM_FS6_R1", "MRI_ASEG_WM_FS6_R1","MRI_ASEG_TBV_FS6_R1")
+
+#Model 2
+
+linear_vol_inter_model2 <- rbind(linear_models(Lipid_Brain, 
+                                               method = "model 2", 
+                                               lipids = absolute, 
+                                               DV = DV, 
+                                               covars = "BASE_AGE1_R1 + BIO_BLOOD_LDL_R1 + BIO_BLOOD_HDL_R1 + MRI_ASEG_ETIV_FS6_R1"), 
+                                 linear_models(Lipid_Brain, method = "model 2", 
+                                               lipids = relative, 
+                                               DV = DV, 
+                                               covars = "BASE_AGE1_R1 + BIO_BLOOD_LDL_R1 + BIO_BLOOD_HDL_R1 + MRI_ASEG_ETIV_FS6_R1")) 
+   
+  
+#Unadjusted
+         
+linear_vol_inter_model <- rbind(linear_models_nointer(Lipid_Brain, 
+                                                         method = "model 1", 
+                                                         lipids = absolute, 
+                                                         DV = DV), 
+                                   linear_models_nointer(Lipid_Brain, 
+                                                         method = "model 1", 
+                                                         lipids = relative, 
+                                                         DV = DV)) 
+   
+
+paste(sum(linear_vol_inter_model2$padj <0.05), "Number of significant associations model 2 Volumes") 
+
+
+```
+
+
+```{r 5SD volumes, echo=FALSE}
+
+#Sensitivity analysis where outliers above 5SD are removed 
+#Model 2
+
+absolute <- Lipid_Brain_5SD %>% 
+  dplyr::select(contains("MTB"), -contains("MP"))
+
+relative <- Lipid_Brain_5SD %>% 
+  dplyr::select(contains("MTB") & contains("MP"))
+
+      
+   linear_vol_inter_model2_5SD <- rbind(linear_models(Lipid_Brain_5SD, 
+                                                      method = "model 2 (5SD)", 
+                                                      lipids = absolute, 
+                                                      DV = DV, 
+                                                      covars = "BASE_AGE1_R1 + BIO_BLOOD_LDL_R1 + BIO_BLOOD_HDL_R1 + MRI_ASEG_ETIV_FS6_R1"), linear_models(Lipid_Brain, method = "model 2 (5SD)", lipids = relative, DV = DV, covars = "BASE_AGE1_R1 + BIO_BLOOD_LDL_R1 + BIO_BLOOD_HDL_R1 + MRI_ASEG_ETIV_FS6_R1")) 
+   
+  
+rm(absolute)
+rm(relative)
+
+```
+
+# Removing those on lipidlowering medication 
+
+```{r cortical thickness and volumes lipidlowering}
+
+  
+absolute <- Lipid_Brain %>% 
+  dplyr::select(contains("MTB"), -contains("MP"))
+
+relative <- Lipid_Brain %>% 
+  dplyr::select(contains("MTB") & contains("MP"))
+
+#Excl lipidlowering 
+excl_Lipid_Brain <- Lipid_Brain %>% 
+  filter(PHARMA_LIPIDLOWERING_V2_R1 == "0")
+
+#Defining DV  
+
+DV <- c("global_cort_thickness")
+
+
+#Model 1 
+
+  #Model 2, adjusted for LDL/HDL/Age and Sex 
+  linear_cort_inter_model2_excl <- rbind(linear_models(data = excl_Lipid_Brain, method = "model 2", lipids = absolute, DV = DV, covars = "BASE_AGE1_R1 + BIO_BLOOD_LDL_R1 + BIO_BLOOD_HDL_R1"), linear_models(excl_Lipid_Brain, method = "model 2", lipids = relative, DV = DV, covars = "BASE_AGE1_R1 + BIO_BLOOD_LDL_R1 + BIO_BLOOD_HDL_R1"))
+  
+
+  
+#Volumes 
+  
+
+
+#Defining DV and IV 
+
+DV <- c("MRI_ASEG_GM_FS6_R1", "MRI_ASEG_WM_FS6_R1","MRI_ASEG_TBV_FS6_R1")
+
+#Model 2
+
+   linear_vol_inter_model2_excl <- rbind(linear_models(excl_Lipid_Brain, 
+                                                       method = "model 2", 
+                                                       lipids = absolute, 
+                                                       DV = DV, 
+                                                       covars = "BASE_AGE1_R1 + BIO_BLOOD_LDL_R1 + BIO_BLOOD_HDL_R1 + MRI_ASEG_ETIV_FS6_R1"), 
+                                         linear_models(excl_Lipid_Brain, 
+                                                       method = "model 2", 
+                                                       lipids = relative, 
+                                                       DV = DV, 
+                                                       covars = "BASE_AGE1_R1 + BIO_BLOOD_LDL_R1 + BIO_BLOOD_HDL_R1 + MRI_ASEG_ETIV_FS6_R1")) 
+   
+                                    
+#Saving datasets 
+   
+combined_model2_excl_raw <- rbind(linear_cort_inter_model2_excl, linear_vol_inter_model2_excl)
+
+  
+```
+
+
+```{r saving data}
+
+#Combining all datasets 
+
+combined_model1_raw <- rbind(linear_cort_inter_model, linear_vol_inter_model)
+combined_model2_raw <- rbind(linear_cort_inter_model2, linear_vol_inter_model2)
+combined_model2_5SD_raw <- rbind(linear_cort_inter_model2_5SD, linear_vol_inter_model2_5SD)
+
+save(combined_model2_excl_raw, file = "/path/combined_model2_excl.rdata")
+save(combined_model1_raw, file = "/path/combined_model1.rdata")
+save(combined_model2_raw, file = "/path/combined_model2.rdata")
+save(combined_model2_5SD_raw, file = "/path/combined_model2_5SD.rdata")
+```
+
+

@@ -1,0 +1,65 @@
+#Set up freesurfer
+
+#Setting the path 
+path="ANALYSIS_PATH"
+
+cd $path
+
+mkdir $path/glm
+
+# run MRI_GLMFIT in both left and right hemisphere for individual GLM
+###### Models 1 to 4 ######
+
+#Total15_0
+
+mkdir $path/glm/FA15_0_MP
+
+mri_glmfit --y $path/pre_proc/lh.thickness.DT1.15.mgh --X $path/parameters/FA15_0_MP/Cor_AP_M4.mat --C $path/parameters/FA15_0_MP/M4_C.mtx --surf fsaverage lh --cortex --glmdir $path/glm/FA15_0_MP/lh.AP.M4.15.glm --eres-save
+
+mri_glmfit --y $path/pre_proc/rh.thickness.DT1.15.mgh --X $path/parameters/FA15_0_MP/Cor_AP_M4.mat --C $path/parameters/FA15_0_MP/M4_C.mtx --surf fsaverage rh --cortex --glmdir $path/glm/FA15_0_MP/rh.AP.M4.15.glm --eres-save
+
+#Total 16_0
+
+mkdir $path/glm/FA16_0_MP
+
+mri_glmfit --y $path/pre_proc/lh.thickness.DT1.15.mgh --X $path/parameters/FA16_0_MP/Cor_AP_M4.mat --C $path/parameters/FA16_0_MP/M4_C.mtx --surf fsaverage lh --cortex --glmdir $path/glm/FA16_0_MP/lh.AP.M4.15.glm --eres-save
+
+mri_glmfit --y $path/pre_proc/rh.thickness.DT1.15.mgh --X $path/parameters/FA16_0_MP/Cor_AP_M4.mat --C $path/parameters/FA16_0_MP/M4_C.mtx --surf fsaverage rh --cortex --glmdir $path/glm/FA16_0_MP/rh.AP.M4.15.glm --eres-save
+
+
+#Total 16_1
+mkdir $path/glm/FA16_1_MP
+
+mri_glmfit --y $path/pre_proc/lh.thickness.DT1.15.mgh --X $path/parameters/FA16_1_MP/Cor_AP_M4.mat --C $path/parameters/FA16_1_MP/M4_C.mtx --surf fsaverage lh --cortex --glmdir $path/glm/FA16_1_MP/lh.AP.M4.15.glm --eres-save
+
+mri_glmfit --y $path/pre_proc/rh.thickness.DT1.15.mgh --X $path/parameters/FA16_1_MP/Cor_AP_M4.mat --C $path/parameters/FA16_1_MP/M4_C.mtx --surf fsaverage rh --cortex --glmdir $path/glm/FA16_1_MP/rh.AP.M4.15.glm --eres-save
+
+#Total 18_2
+
+mkdir $path/glm/FA18_2_MP
+mri_glmfit --y $path/pre_proc/lh.thickness.DT1.15.mgh --X $path/parameters/FA18_2_MP/Cor_AP_M4.mat --C $path/parameters/FA18_2_MP/M4_C.mtx --surf fsaverage lh --cortex --glmdir $path/glm/FA18_2_MP/lh.AP.M4.15.glm --eres-save
+
+mri_glmfit --y $path/pre_proc/rh.thickness.DT1.15.mgh --X $path/parameters/FA18_2_MP/Cor_AP_M4.mat --C $path/parameters/FA18_2_MP/M4_C.mtx --surf fsaverage rh --cortex --glmdir $path/glm/FA18_2_MP/rh.AP.M4.15.glm --eres-save
+
+
+#Total 22_0
+
+mkdir $path/glm/FA22_0_MP
+
+mri_glmfit --y $path/pre_proc/lh.thickness.DT1.15.mgh --X $path/parameters/FA22_0_MP/Cor_AP_M4.mat --C $path/parameters/FA22_0_MP/M4_C.mtx --surf fsaverage lh --cortex --glmdir $path/glm/FA22_0_MP/lh.AP.M4.15.glm --eres-save
+
+mri_glmfit --y $path/pre_proc/rh.thickness.DT1.15.mgh --X $path/parameters/FA22_0_MP/Cor_AP_M4.mat --C $path/parameters/FA22_0_MP/M4_C.mtx --surf fsaverage rh --cortex --glmdir $path/glm/FA22_0_MP/rh.AP.M4.15.glm --eres-save
+
+
+#Total 22_1
+
+mkdir $path/glm/FA22_1_MP
+
+mri_glmfit --y $path/pre_proc/lh.thickness.DT1.15.mgh --X $path/parameters/FA22_1_MP/Cor_AP_M4.mat --C $path/parameters/FA22_1_MP/M4_C.mtx --surf fsaverage lh --cortex --glmdir $path/glm/FA22_1_MP/lh.AP.M4.15.glm --eres-save
+
+mri_glmfit --y $path/pre_proc/rh.thickness.DT1.15.mgh --X $path/parameters/FA22_1_MP/Cor_AP_M4.mat --C $path/parameters/FA22_1_MP/M4_C.mtx --surf fsaverage rh --cortex --glmdir $path/glm/FA22_1_MP/rh.AP.M4.15.glm --eres-save
+
+
+
+
+

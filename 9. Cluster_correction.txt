@@ -1,0 +1,129 @@
+
+path="GLM_PATH"
+cd $path 
+
+
+#FA15_0 
+
+path="GLM_PATH/glm/FA15_0_MP/lh.AP.M4.15.glm/M4_C"
+
+path2="GLM_PATH/glm/FA15_0_MP/rh.AP.M4.15.glm/M4_C"
+
+cd $path
+
+mri_binarize --i perm.th13.abs.sig.cluster.mgh --min -1.3 --max 1.3 --inv --o cache.th13.mask.mgh
+
+mris_calc -o masked.mgh sig.mgh mul cache.th13.mask.mgh
+
+
+cd $path2
+
+mri_binarize --i perm.th13.abs.sig.cluster.mgh --min -1.3 --max 1.3 --inv --o cache.th13.mask.mgh
+
+mris_calc -o masked.mgh sig.mgh mul cache.th13.mask.mgh
+
+
+
+
+#FA16_0_MP 
+
+path="GLM_PATH/glm/FA16_0_MP/lh.AP.M4.15.glm/M4_C"
+
+path2="GLM_PATH/glm/FA16_0_MP/rh.AP.M4.15.glm/M4_C"
+
+cd $path
+
+mri_binarize --i perm.th13.abs.sig.cluster.mgh --min -1.3 --max 1.3 --inv --o cache.th13.mask.mgh
+
+mris_calc -o masked.mgh sig.mgh mul cache.th13.mask.mgh
+
+
+cd $path2
+
+mri_binarize --i perm.th13.abs.sig.cluster.mgh --min -1.3 --max 1.3 --inv --o cache.th13.mask.mgh
+
+mris_calc -o masked.mgh sig.mgh mul cache.th13.mask.mgh
+
+
+
+#FA16_1_MP 
+
+path="GLM_PATH/glm/FA16_1_MP/lh.AP.M4.15.glm/M4_C"
+
+path2="GLM_PATH/glm/FA16_1_MP/rh.AP.M4.15.glm/M4_C"
+
+cd $path
+
+mri_binarize --i perm.th13.abs.sig.cluster.mgh --min -1.3 --max 1.3 --inv --o cache.th13.mask.mgh
+
+mris_calc -o masked.mgh sig.mgh mul cache.th13.mask.mgh
+
+
+cd $path2
+
+mri_binarize --i perm.th13.abs.sig.cluster.mgh --min -1.3 --max 1.3 --inv --o cache.th13.mask.mgh
+
+mris_calc -o masked.mgh sig.mgh mul cache.th13.mask.mgh
+
+
+
+
+#18_2
+
+path="GLM_PATH/glm/FA18_2_MP/lh.AP.M4.15.glm/M4_C"
+
+path2="GLM_PATH/glm/FA18_2_MP/rh.AP.M4.15.glm/M4_C"
+
+cd $path
+
+mri_binarize --i perm.th13.abs.sig.cluster.mgh --min -1.3 --max 1.3 --inv --o cache.th13.mask.mgh
+
+mris_calc -o masked.mgh sig.mgh mul cache.th13.mask.mgh
+
+
+cd $path2
+
+mri_binarize --i perm.th13.abs.sig.cluster.mgh --min -1.3 --max 1.3 --inv --o cache.th13.mask.mgh
+
+mris_calc -o masked.mgh sig.mgh mul cache.th13.mask.mgh
+
+
+
+#22_0 
+
+path="GLM_PATH/glm/FA22_0_MP/lh.AP.M4.15.glm/M4_C"
+
+path2="GLM_PATH/glm/FA22_0_MP/rh.AP.M4.15.glm/M4_C"
+
+cd $path
+
+mri_binarize --i perm.th13.abs.sig.cluster.mgh --min -1.3 --max 1.3 --inv --o cache.th13.mask.mgh
+
+mris_calc -o masked.mgh sig.mgh mul cache.th13.mask.mgh
+
+
+cd $path2
+
+mri_binarize --i perm.th13.abs.sig.cluster.mgh --min -1.3 --max 1.3 --inv --o cache.th13.mask.mgh
+
+mris_calc -o masked.mgh sig.mgh mul cache.th13.mask.mgh
+
+
+#22_1 
+
+path="GLM_PATH/glm/FA22_1_MP/lh.AP.M4.15.glm/M4_C"
+
+path2="GLM_PATH/glm/FA22_1_MP/rh.AP.M4.15.glm/M4_C"
+
+cd $path
+
+mri_binarize --i perm.th13.abs.sig.cluster.mgh --min -1.3 --max 1.3 --inv --o cache.th13.mask.mgh
+
+mris_calc -o masked.mgh sig.mgh mul cache.th13.mask.mgh
+
+
+cd $path2
+
+mri_binarize --i perm.th13.abs.sig.cluster.mgh --min -1.3 --max 1.3 --inv --o cache.th13.mask.mgh
+
+mris_calc -o masked.mgh sig.mgh mul cache.th13.mask.mgh

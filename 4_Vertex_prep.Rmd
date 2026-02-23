@@ -1,0 +1,210 @@
+---
+title: "5. Vertex"
+author: "Elvire Landstra"
+date: "2026-02-22"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = FALSE)
+knitr::opts_chunk$set(warning = FALSE)
+
+
+library(tidyverse)
+library(pacman)
+
+
+```
+
+# Vertex 
+
+### Creating the FSGD, matrix and contrast for GLM 
+
+To do this for the general brain outcomes, we need to have the results available. 
+We also need the data from before running the linear models 
+Next to that, we need the transtable imageid. 
+
+```{r loading datasets}
+
+load("/path/combined_model2.rdata") # The results of the GLM 
+Lipid_Cortex <- readRDS("/path/Lipid_Brain_cleaned.rds") #The raw cortex data 
+IDs <- readRDS("/path/IDs.rds")
+```
+
+```{r finding the most highly significant }
+
+#turning the columns into numeric 
+
+combined_model2[,3:19] <- apply(combined_model2[,3:19], MARGIN = 2, as.numeric)
+
+#Fatty acids composites, largest effect
+
+fatty_acids_large_effect_rel <- combined_model2 %>% 
+  filter(grepl("TOTAL", lipidclass)) %>% 
+  filter(Outcome == "global_cort_thickness") %>% 
+  filter(MP == TRUE) %>% 
+  mutate(rank = abs(Estimate), 
+         model = "model 2") %>% 
+   arrange(-rank) %>% 
+  dplyr::select(lipidclass, model, Outcome, padj, Estimate) %>% 
+  slice(1:10)
+
+
+sig_MP <- head(fatty_acids_large_effect_rel)
+
+#Select only the relative ones, as we find the most interesting results for switches in relative concentrations of the fatty acid tails. 
+rel <- paste(sig_MP$lipidclass)
+
+#removing datasets 
+rm(sig_MP)
+rm(sig_nonMP)
+rm(subset)
+rm(subset2)
+
+```
+
+
+```{r selecting and cleaning the dataset}
+
+lipids <- Lipid_Cortex[(colnames(Lipid_Cortex) %in% rel) | colnames(Lipid_Cortex) == "PSNN"]
+
+#Getting the other data
+cov <- Lipid_Cortex %>% 
+  dplyr::select(PSNN, 
+         imageid = IMAGEID_TRANS_FS_R1, 
+         sex = BASE_SEX_R1, 
+         age = BASE_AGE1_R1, 
+         HDL = BIO_BLOOD_HDL_R1, 
+         LDL = BIO_BLOOD_LDL_R1, 
+         cort = global_cort_thickness)
+
+vertex_data <- merge(lipids, cov, by.x = "PSNN", by.y = "PSNN") 
+
+#### Freesufer doesn't accept missing values ########
+
+full_data <- vertex_data %>% 
+  na.omit()
+
+#Adding the image id 
+
+trans2 <- trans[!is.na(trans$imageid_FS),]
+trans2$imageid <- trans2$IMAGEID_TRANS_FS_R1
+
+full_data <- merge(full_data, trans2, by.x = "imageid", by.y = "imageid", all.x = TRUE)
+
+## Complete datasets are now added 
+
+#Removing unnecessary datasets
+rm(cov)
+rm(lipids)
+rm(Lipid_Cortex)
+rm(trans)
+rm(trans2)
+rm(vertex_data)
+rm(combined_model2)
+```
+
+
+```{r getting fsgd file }
+
+
+#Doing it for all the FAs####
+# FSGD 
+
+
+# Naming: VBA_DT1_fsgd 
+# FSDG only needs imageid, BASE_AGE1_R1, BUT NEVER change listing sequence in data, here, dat2
+# dataset = dat2
+
+dat3 <- full_data # To prevent copy paste errors,
+
+VBA_DT1_fsgd <- dat3 %>% dplyr::select(imageid_FS, age) %>% 
+  cbind(rep("Input",nrow(dat3))) %>%
+  data.frame(stringsAsFactors=FALSE) %>%
+  dplyr::select(3,1:2) 
+
+VBA_DT1_fsgd[,1] <- as.character(VBA_DT1_fsgd[,1])
+VBA_DT1_fsgd <- rbind(c("GroupDescriptorFile 1","",""), 
+                      c("Variable Age","",""),
+                      VBA_DT1_fsgd)
+
+image_id <- dat3 %>% 
+  dplyr::select(PSNN, imageid_FS)
+
+
+
+# Check line number 
+nrow(VBA_DT1_fsgd)==nrow(dat3)+2
+
+write.csv2(image_id, file = "/path/image_id.csv")
+write.table(VBA_DT1_fsgd, "/path/VBA_DT1.fsgd",sep = "\t", col.names = F, row.names = F, quote = F)
+
+rm(dat3)
+
+
+path = "/path/"
+
+if(dir.exists(paste0(path, "/VBA/parameters"))== FALSE){
+  dir.create(paste0(path, "/VBA"))
+  dir.create(paste0(path, "/VBA/parameters"))
+}
+
+## Looping over all predictors
+setwd(paste0(path, "/VBA/parameters"))
+path = paste0(path, "/VBA/parameters")
+pred <- 1
+
+#predictors <- colnames(dat3[,3:6]) 
+dat3 <- full_data
+predictors <- colnames(dat3[3:8]) 
+
+
+for (pred in predictors) {
+  pathing <- paste0(path, "/", pred)
+  dir.create(paste0(path, "/", pred))
+  setwd(paste0(path, "/", pred))
+
+  write.table(VBA_DT1_fsgd, paste0(pathing, "/VBA_DT1.fsgd"),sep = "\t", col.names = F, row.names = F, quote = F)
+  
+  # Contrast (.mtx) 
+  
+  M4_C <- matrix(c(0, 1, 0, 0, 0, 0), ncol=6)
+  
+  
+  ### The  "wb" tag open binary connection to write Unix format files on Windows
+  write.table(M4_C, "M4_C.mtx", sep = "\t", col.names = F, row.names = F, quote = F)
+  
+  
+
+  # Matrix(.mat) 
+  # Matrix corresponds to the real GLM model that we run. 
+  # WARNING: sequence of matrix should be same as order of .fsgd!!!!
+  # Naming: Cor_AP_M1_mat for y=cortex, x=AP, M1=Model 1)
+  
+  Cor_AP_M4_mat<-as.matrix(model.matrix(lm(formula = paste("cort~", pred, 
+                                                           "+ age + sex + HDL + LDL"),
+                                           data = dat3)), ncol=6)
+  
+  
+  
+  #Check the matrix order is correct using age
+  summary(Cor_AP_M4_mat[,3]== VBA_DT1_fsgd [-c(1:2),3])
+  
+  write.table(Cor_AP_M4_mat, "Cor_AP_M4.mat", sep = "\t",col.names = F, row.names = F, quote = F)
+  
+  
+  print(pred)
+  print(head(Cor_AP_M4_mat))
+}
+
+rm(dat3)
+
+
+
+
+
+```
+
+
+
+
